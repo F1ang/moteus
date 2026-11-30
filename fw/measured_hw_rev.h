@@ -17,9 +17,9 @@
 namespace moteus {
 
 // The current board family.
-extern volatile uint8_t g_measured_hw_family;
+extern volatile uint8_t g_measured_hw_family;  // g 实测硬件硬件系列。
 
 // The current board revision.
-extern volatile uint8_t g_measured_hw_rev;
+extern volatile uint8_t g_measured_hw_rev;  // g 实测硬件硬件修订号。
 
 }

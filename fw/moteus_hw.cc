@@ -40,7 +40,7 @@ namespace {
 
 // The mapping between  and the version pins on the
 // board.
-constexpr int kFamily0HardwareInterlock[] = {
+constexpr int kFamily0HardwareInterlock[] = { // 硬件版本编码表
   -1,  // r1 (never printed for g4)
   -1,  // r2 (never printed for g4)
   -1,  // r3 (never printed for g4)
@@ -52,6 +52,13 @@ constexpr int kFamily0HardwareInterlock[] = {
   4,   // r4.10
 };
 
+// 通过 SPI 检测栅极驱动芯片
+// timer：提供时基的定时器。
+// drv8353_cs：DRV8353 片选。
+// drv8353_enable：DRV8353 使能。
+// drv8353_mosi：DRV8353MOSI 引脚。
+// drv8353_miso：DRV8353MISO 引脚。
+// drv8353_sck：DRV8353SPI 时钟。
 bool DetectGateDriver(
     MillisecondTimer* timer,
     PinName drv8353_cs,
@@ -59,14 +66,15 @@ bool DetectGateDriver(
     PinName drv8353_mosi,
     PinName drv8353_miso,
     PinName drv8353_sck) {
-  DigitalOut enable(drv8353_enable, 1);
+  DigitalOut enable(drv8353_enable, 1);  // 使能。
 
   timer->wait_us(1000);
 
+  // Bitbang SPI 即软件模拟 SPI
   Stm32BitbangSpi maybe_drv8323(
       timer,
       [&]() {
-        Stm32BitbangSpi::Options out;
+        Stm32BitbangSpi::Options out;  // 输出。
         out.mosi = drv8353_mosi;
         out.miso = drv8353_miso;
         out.sck = drv8353_sck;
@@ -77,15 +85,22 @@ bool DetectGateDriver(
         out.frequency = 500000;
         return out;
       }());
+
+  // 读取驱动器寄存器
   pin_mode(drv8353_miso, PullUp);
+  // 读取寄存器。
   auto read_reg =
+      // reg：访问的寄存器地址或编号。
       [&](int reg) {
         timer->wait_us(1);
         return maybe_drv8323.write(0x8000 | (reg << 11)) & 0x7ff;
       };
+
+  // 判断是否存在驱动芯片
   bool found = false;
+  // 访问的寄存器地址或编号。
   for (int reg = 2; reg < 6; reg++) {
-    const auto value = read_reg(reg);
+    const auto value = read_reg(reg);  // 处理中的数值。
     if (value != 0x7ff && value != 0) {
       found = true;
       break;
@@ -98,31 +113,37 @@ bool DetectGateDriver(
 
 }
 
+// 识别控制板型号和硬件版本
+// timer：提供时基的定时器。
 FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
-  FamilyAndVersion result;
+  FamilyAndVersion result;  // 保存本次运算的结果。
   result.family = 0;
 
-  uint8_t family_pullup = 0;
+  uint8_t family_pullup = 0;  // 硬件系列上拉。
   {
+    // GPIO识别
     DigitalIn family_detect_a(PB_10, PullUp);
+    // 用来识别硬件系列的第二路输入。
     DigitalIn family_detect_b(PB_11, PullUp);
     timer->wait_us(10);
     family_pullup =
         (family_detect_a.read() ? 1 : 0) |
         (family_detect_b.read() ? 2 : 0);
   }
-  uint8_t family_pulldown = 0;
+  uint8_t family_pulldown = 0;  // 硬件系列下拉。
   {
+    // 用来识别硬件系列的第一路输入。
     DigitalIn family_detect_a(PB_10, PullDown);
+    // 用来识别硬件系列的第二路输入。
     DigitalIn family_detect_b(PB_11, PullDown);
     timer->wait_us(10);
     family_pulldown =
         (family_detect_a.read() ? 1 : 0) |
         (family_detect_b.read() ? 2 : 0);
   }
-  const uint8_t family_code = (family_pullup | family_pulldown << 2);
+  const uint8_t family_code = (family_pullup | family_pulldown << 2); // 生成 family_code
 
-  {
+  { // 识别型号
     // Family 2 boards can be identified by the external pull down on
     // PB10 and PB11 being floating.
     if (family_code == 0x02) {
@@ -146,7 +167,7 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
         {
           // Ensure that on family 0 boards, the drv8323 will be not
           // selected.
-          DigitalOut family0_drv8323_cs(PC_4, 1);
+          DigitalOut family0_drv8323_cs(PC_4, 1);  // 硬件系列 0DRV8323 片选。
 
           if (DetectGateDriver(timer,
                                PB_0, // CS
@@ -185,15 +206,20 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
     }
   }
 
+  // GPIO识别版本编码
   if (result.family == 0) {
+    // 硬件修订号编码的最低位输入。
     DigitalIn hwrev0(PC_6, PullUp);
+    // 硬件修订号编码的第二位输入。
     DigitalIn hwrev1(PA_15, PullUp);
     // Previously this was documented as PC_13, however we never
     // pulled it down, and decided to use PC_13 for something else.
+    // 硬件修订号编码的第三位输入。
     DigitalIn hwrev2(PA_10, PullUp);
 
     timer->wait_ms(1);
 
+    // 当前硬件引脚。
     const uint8_t this_hw_pins =
         0x07 & (~(hwrev0.read() |
                   (hwrev1.read() << 1) |
@@ -205,7 +231,8 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
     // local.
     result.hw_version =
         [&]() -> int {
-          int i = 0;
+          int i = 0;  // 当前遍历位置的索引。
+          // 硬件修订号引脚。
           for (auto rev_pins : kFamily0HardwareInterlock) {
             if (rev_pins == this_hw_pins) { return i; }
             i++;
@@ -215,7 +242,7 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
   } else if (result.family == 1 ||
              result.family == 2 ||
              result.family == 3 ||
-             result.family == 4) {
+             result.family == 4) { // ADC识别版本编码
     __HAL_RCC_ADC12_CLK_ENABLE();
 
     DisableAdc(ADC2);
@@ -238,7 +265,7 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
     ADC2->CR |= ADC_CR_ADSTART;
     while ((ADC2->ISR & ADC_ISR_EOC) == 0);
 
-    const uint16_t this_reading = ADC2->DR << 4;
+    const uint16_t this_reading = ADC2->DR << 4;  // 当前读数。
 
     if (result.family == 1) {
       if (this_reading < 0x0200) {
@@ -267,16 +294,19 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
 }
 
 namespace {
+// 不支持。
 PinName unsupported() {
   mbed_die();
   return NC;
 }
 }
 
+// 不同型号->不同引脚、功率限制和热模型
+// fv：实测的硬件系列及版本组合。
 MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
-  MoteusHwPins result;
+  MoteusHwPins result;  // 保存本次运算的结果。
 
-  const auto hv = fv.hw_version;
+  const auto hv = fv.hw_version;  // 已识别的硬件版本。
 
   if (fv.family == 0) {
     result.vsense =
@@ -359,20 +389,23 @@ MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
     // temperature and pulse: the true junction stays below 165 C.  The
     // FETs are in one column, 0, 1, 3, 2, 4, 5, with the thermistor
     // nearest FET 4.
-    result.fet_thermal.rds_on_25C_ohm = 1.9e-3f;
-    result.fet_thermal.rds_on_tempco_per_C = 0.0085f;
-    result.fet_thermal.gate_switch_charge_coulomb = 19e-9f;
+    // MOSFET 损耗和温度估算模型参数
+    // 电机驱动器上的温度传感器通常只能测量 PCB 或附近的温度，而 MOSFET 芯片内部结温可能上升得更快
+    // 使用热模型估算 MOSFET 结温
+    result.fet_thermal.rds_on_25C_ohm = 1.9e-3f; // 导通电阻
+    result.fet_thermal.rds_on_tempco_per_C = 0.0085f; // 导通电阻的温度系数
+    result.fet_thermal.gate_switch_charge_coulomb = 19e-9f; // 栅极开关电荷
     result.fet_thermal.r_junction_pad_C_per_W =
-        { 7.556f, 6.748f, 7.556f, 6.748f, 7.556f, 6.748f };
+        { 7.556f, 6.748f, 7.556f, 6.748f, 7.556f, 6.748f }; // 结到焊盘的热阻
     result.fet_thermal.tau_junction_pad_s =
-        { 0.1706f, 0.1524f, 0.1706f, 0.1524f, 0.1706f, 0.1524f };
+        { 0.1706f, 0.1524f, 0.1706f, 0.1524f, 0.1706f, 0.1524f }; // 热时间常数(结温不会随着损耗变化瞬间达到稳态，而是具有一定的热惯性)
     result.fet_thermal.g_pad_thermistor_W_per_K =
-        { 9e-06f, 9e-06f, 0.0362f, 0.004103f, 0.06861f, 9e-06f };
+        { 9e-06f, 9e-06f, 0.0362f, 0.004103f, 0.06861f, 9e-06f }; // MOSFET 焊盘与热敏电阻之间的热耦合。
     result.fet_thermal.g_pad_ambient_W_per_K =
-        { 0.02212f, 0.01284f, 0.01402f, 0.01083f, 0.004174f, 0.02586f };
-    result.fet_thermal.c_pad_J_per_K = 0.2675f;
-    result.fet_thermal.c_thermistor_J_per_K = 0.3749f;
-    result.fet_thermal.c_board_J_per_K = 3.088f;
+        { 0.02212f, 0.01284f, 0.01402f, 0.01083f, 0.004174f, 0.02586f }; // 焊盘与环境之间的散热
+    result.fet_thermal.c_pad_J_per_K = 0.2675f; // 焊盘的热容量
+    result.fet_thermal.c_thermistor_J_per_K = 0.3749f; // 热敏电阻的热容量
+    result.fet_thermal.c_board_J_per_K = 3.088f; // PCB 的热容量
     result.fet_thermal.g_thermistor_board_W_per_K = 0.007327f;
     result.fet_thermal.g_thermistor_ambient_W_per_K = 0.03116f;
     result.fet_thermal.g_board_ambient_W_per_K = 0.1968f;
@@ -380,12 +413,12 @@ MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
     result.fet_thermal.g_pad_spreader_W_per_K = 0.01f;
     result.fet_thermal.g_spreader_ambient_W_per_K = 0.02f;
     result.fet_thermal.c_spreader_J_per_K = 10.0f;
-    result.fet_thermal.switching_loss_scale = 0.3666f;
-    result.fet_thermal.r_extra_ohm = 0.001668f;
-    result.fet_thermal.switching_energy_J_per_V = 2.75e-07f;
-    result.fet_thermal.switching_energy_J_per_V_A = 0.0f;
-    result.fet_thermal.switching_energy_J_per_A2 = 1.262e-08f;
-    result.fet_thermal.deadtime_diode_V_s = 0.0f;
+    result.fet_thermal.switching_loss_scale = 0.3666f; // 开关损耗拟合系数
+    result.fet_thermal.r_extra_ohm = 0.001668f; // 	额外等效电阻
+    result.fet_thermal.switching_energy_J_per_V = 2.75e-07f; // 与电压相关的开关能量系数
+    result.fet_thermal.switching_energy_J_per_V_A = 0.0f; // 与电压、电流乘积相关的能量系数
+    result.fet_thermal.switching_energy_J_per_A2 = 1.262e-08f; // 与电流平方相关的能量系数
+    result.fet_thermal.deadtime_diode_V_s = 0.0f; // 死区二极管损耗相关参数
     result.fet_thermal.network_couplings = 5;
     result.fet_thermal.coupling_a = { 0, 1, 2, 2, 4 };
     result.fet_thermal.coupling_b = { 1, 3, 3, 4, 5 };
@@ -749,14 +782,15 @@ MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
 // populated yet, all DRV8323 control pins are `NC` -- but in that
 // window the GPIOs are still in MCU reset state and the on-board
 // pull-downs hold the driver off, so there is nothing to disable.
+// 在异常情况下强制关闭电机驱动输出
 void MoteusEnsureOff() {
   if (moteus::g_hw_pins.drv8323_enable != NC) {
-    gpio_t power;
+    gpio_t power;  // 功率。
     gpio_init_out(&power, moteus::g_hw_pins.drv8323_hiz);
     gpio_write(&power, 0);
 
     // Also, disable the DRV8323 entirely, because, hey, why not.
-    gpio_t enable;
+    gpio_t enable;  // 使能。
     gpio_init_out(&enable, moteus::g_hw_pins.drv8323_enable);
     gpio_write(&enable, 0);
   }

@@ -34,12 +34,12 @@ namespace moteus {
 
 class MotorPosition {
  public:
-  static constexpr int kNumSources = 3;
-  static constexpr int kHallCounts = 6;
-  static constexpr int kCompensationSize = 256;
+  static constexpr int kNumSources = 3; // 最多三个传感器物理接口
+  static constexpr int kHallCounts = 6;  // 霍尔传感器每个电周期的有效扇区数。
+  static constexpr int kCompensationSize = 256; // 校正编码器非线性角度误差
 
-  struct SourceConfig {
-    uint8_t aux_number = 1;
+  struct SourceConfig { // 单个编码器的配置
+    uint8_t aux_number = 1;  // 辅助端口编号。
     enum Type {
       kNone,
       kSpi,
@@ -54,26 +54,26 @@ class MotorPosition {
 
       kNumTypes,
     };
-    Type type = kNone;
-    uint8_t i2c_device = 0;
+    Type type = kNone; // 编码器类型
+    uint8_t i2c_device = 0;  // i2c 设备。
 
     // If 1 or 2, which aux port an index should be sourced from.
     // Only valid for incremental sources.
-    int8_t incremental_index = -1;
+    int8_t incremental_index = -1;  // 增量索引。
 
-    uint32_t cpr = 16384;
-    float offset = 0.0f;
-    int8_t sign = 1;
-    int32_t debug_override = -1;
-    float timeout_s = 0.2f;
+    uint32_t cpr = 16384; // 每圈编码计数
+    float offset = 0.0f; // 原始位置偏移量
+    int8_t sign = 1;  // 决定输出方向的符号。
+    int32_t debug_override = -1;  // 调试覆盖值。
+    float timeout_s = 0.2f; // 编码器数据超时阈值
 
     enum Reference {
       kRotor,
       kOutput,
     };
-    Reference reference = kRotor;
+    Reference reference = kRotor; // 编码器安装在转子还是输出端
 
-    float pll_filter_hz = 400.0;
+    float pll_filter_hz = 400.0; // 位置 PLL 的目标带宽参数
 
     // For hall sources only: lost-tracking recovery.  When in slow
     // mode, if the time since the most recent hall transition
@@ -96,9 +96,9 @@ class MotorPosition {
     // are more than ~1/s apart, hence the conservative default
     // cap.  Set hall_lost_tracking_scale or
     // hall_lost_tracking_tau_s to 0 to disable.
-    float hall_lost_tracking_scale = 5.0f;
-    float hall_lost_tracking_max_s = 0.5f;
-    float hall_lost_tracking_tau_s = 0.05f;
+    float hall_lost_tracking_scale = 5.0f;  // 以此前跳变间隔的倍数判定霍尔反馈是否逾期。
+    float hall_lost_tracking_max_s = 0.5f;  // 判定霍尔跳变逾期所用的最长等待时间，单位为秒。
+    float hall_lost_tracking_tau_s = 0.05f;  // 霍尔反馈逾期时，估计值向当前扇区中心收敛的时间常数。
 
     // The CPR for this source is subdivided into N equal segments.
     // This table specifies a fraction of CPR that should be applied
@@ -114,18 +114,19 @@ class MotorPosition {
     //  3     24-31          28
     //  ... etc ...
     //  31    248-255        252
-    std::array<int8_t, kCompensationSize> compensation_table = {};
-    float compensation_scale = 0.0f;
+    std::array<int8_t, kCompensationSize> compensation_table = {}; // 校正编码器非线性角度误差
+    float compensation_scale = 0.0f;  // 补偿比例系数。
 
     // This is not serialized, but is calculated during configuration.
-    bool cached_any_compensation_enabled = false;
+    bool cached_any_compensation_enabled = false;  // 配置生效时记下是否启用编码器误差补偿。
 
     // 1.0f / cpr.  Computed during configuration so that the ISR can
     // avoid an f32 division in WrapCpr.
-    float cached_inv_cpr = 0.0f;
+    float cached_inv_cpr = 0.0f;  // 预先计算的每圈计数倒数，用于避免在中断中做除法。
 
     template <typename Archive>
-    void Serialize(Archive* a) {
+    // a：逐项访问字段的归档器。
+    void Serialize(Archive* a) { // 将配置或状态交给序列化框架
       a->Visit(MJ_NVP(aux_number));
       a->Visit(MJ_NVP(type));
       a->Visit(MJ_NVP(i2c_device));
@@ -145,33 +146,34 @@ class MotorPosition {
     }
   };
 
-  struct Config {
+  struct Config { // 整个电机位置系统配置
     // We store the sources in an array here so that the resulting
     // schema only has the enumeration names replicated once.
-    std::array<SourceConfig, kNumSources> sources;
+    std::array<SourceConfig, kNumSources> sources;  // 数据源。
 
     // This source is used to determine what electrical phase the
     // motor is in.
-    int8_t commutation_source = 0;
+    int8_t commutation_source = 0;  // 换相来源。
 
     struct Output {
       // This source is used to determine the velocity and position of
       // the output.
-      int8_t source = 0;
+      int8_t source = 0;  // 来源。
 
       // An offset and sign applied to the selected source when
       // determining position and velocity.
-      float offset = 0.0f;
-      int8_t sign = 1;
+      float offset = 0.0f;  // 偏移量。
+      int8_t sign = 1;  // 决定输出方向的符号。
 
       // This can be used to provide a reference for the output
       // position.  It may be any source that can generate an absolute
       // position, or an index source, in which case the offset is used
       // with the cpr to determine the position when the index is first
       // crossed.
-      int8_t reference_source = -1;
+      int8_t reference_source = -1;  // 参考来源。
 
       template <typename Archive>
+      // 通过归档器 a 逐项访问可序列化的字段。
       void Serialize(Archive* a) {
         a->Visit(MJ_NVP(source));
         a->Visit(MJ_NVP(offset));
@@ -179,16 +181,17 @@ class MotorPosition {
         a->Visit(MJ_NVP(reference_source));
       }
     };
-    Output output;
+    Output output;  // 输出。
 
     // If a gear reducer is between the rotor and the output, this
     // should be less than 1.0f, otherwise greater.
-    float rotor_to_output_ratio = 1.0f;
+    float rotor_to_output_ratio = 1.0f; // 减速比
 
     // Set if you want to enable ratios greater than 1.0, which should
     // be extremely rare as most motors use a reducer.
-    bool rotor_to_output_override = false;
+    bool rotor_to_output_override = false;  // 转子转为输出覆盖值。
 
+    // 初始化 Config 实例。
     Config() {
       // The factory default is to get rotor position directly from
       // the onboard SPI encoder (attached to aux1).
@@ -198,6 +201,7 @@ class MotorPosition {
     }
 
     template <typename Archive>
+    // 通过归档器 a 逐项访问可序列化的字段。
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(sources));
       a->Visit(MJ_NVP(commutation_source));
@@ -207,18 +211,18 @@ class MotorPosition {
     }
   };
 
-  struct SourceStatus {
-    bool active_velocity = false;
-    bool active_theta = false;
-    bool active_absolute = false;
-    uint32_t raw = 0;
-    float time_since_update = 0.0f;
-    float old_delta = 0.0f;
+  struct SourceStatus { // 单个编码器运行状态
+    bool active_velocity = false;  // 当前反馈可用于估算速度。
+    bool active_theta = false;  // 当前反馈可用于确定换相电角度。
+    bool active_absolute = false;  // 当前反馈能提供绝对位置参考。
+    uint32_t raw = 0;  // 原始。
+    float time_since_update = 0.0f;  // 时间自更新。
+    float old_delta = 0.0f;  // 更新前的差值。
     // For hall sources: the inter-sample time of the previous
     // hall transition while in slow mode.  Used to scale the
     // lost-tracking recovery timeout to the motor's current speed.
-    float prev_time_since_update = 0.0f;
-    uint8_t slow_count = std::numeric_limits<uint8_t>::max();
+    float prev_time_since_update = 0.0f;  // 上一次的时间自更新。
+    uint8_t slow_count = std::numeric_limits<uint8_t>::max();  // 慢速计数。
 
     // For hall sources only.  hall_prev_dt is the previous inter-edge
     // interval; hall_v2 is the two-edge (rise+fall averaged, hence
@@ -230,36 +234,37 @@ class MotorPosition {
     // term).  hall_v2 is exactly 0.0f when no valid two-edge
     // measurement is available (a real measurement always has a nonzero
     // count delta, so 0.0f is unambiguous).
-    float hall_prev_dt = 0.0f;
-    float hall_v2 = 0.0f;
+    float hall_prev_dt = 0.0f;  // 霍尔上一次时间步长。
+    float hall_v2 = 0.0f;  // 霍尔 v2。
 
     // Slowly-adapted estimate of the PLL velocity's DC bias (raw PLL
     // velocity minus the unbiased two-edge velocity).  Subtracted from
     // the reported velocity to remove the rise/fall bias without
     // disturbing the loop.  Forced to zero in slow mode, where the
     // reported velocity is already the unbiased two-edge measurement.
-    float hall_bias_est = 0.0f;
+    float hall_bias_est = 0.0f;  // 霍尔扇区位置偏差的估计值。
 
     // This will increment every time a new value is provided.
-    uint8_t nonce = 0;
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
 
     // This value is the raw value plus any internal offset or index.
-    uint32_t offset_value = 0.0;
+    uint32_t offset_value = 0.0;  // 偏移量数值。
 
     // This value is offset_value + compensation
-    float compensated_value = 0.0f;
+    float compensated_value = 0.0f; //  角度非线性误差补偿
 
     // This value is compensated_value + pll_filter
-    float filtered_value = 0.0f;
+    float filtered_value = 0.0f; // PLL 滤波及位置预测
 
     // The velocity integral.  This is the reported, smoothed value.
-    float integral = 0.0f;
+    float integral = 0.0f; // PLL 中的速度积分状态
 
     // The instantaneous velocity.  This is used to propagate
     // filtered_value in time.
-    float velocity = 0.0f;
+    float velocity = 0.0f; // 用于预测位置的瞬时速度估计
 
     template <typename Archive>
+    // 通过归档器 a 逐项访问可序列化的字段。
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active_velocity));
       a->Visit(MJ_NVP(active_theta));
@@ -291,34 +296,34 @@ class MotorPosition {
 
       kNumErrors,
     };
-    Error error = kNone;
+    Error error = kNone;  // 记录本次操作的错误状态。
 
-    std::array<SourceStatus, kNumSources> sources = { {} };
+    std::array<SourceStatus, kNumSources> sources = { {} };  // 数据源。
 
     // Increases anytime the configuration changes in a way that
     // causes the outputs to reset.
-    uint8_t epoch = 0;
+    uint8_t epoch = 0;  // 更新代次。
 
     ///////////////////////////////
     /// OUTPUT REFERENCED POSITIONS
 
     // The "relative" position is initialized to 0 at power on (or on
     // a 0 reset).
-    bool position_relative_valid = false;
-    bool position_relative_ever_valid = false;
-    int64_t position_relative_raw = 0;
-    float position_relative = 0.0f;
+    bool position_relative_valid = false;  // 位置相对有效。
+    bool position_relative_ever_valid = false;  // 记录启动以来相对位置是否曾经有效。
+    int64_t position_relative_raw = 0;  // 位置相对原始。
+    float position_relative = 0.0f; // 从初始化零点累计的相对位置
 
     // This is the nearest point where the source encoder reads 0
     // exactly.
-    int64_t position_relative_modulo = 0;
+    int64_t position_relative_modulo = 0; // 完整圈数+当前圈内位置
 
     // The "absolute" position is referenced to a global point, and
     // may not be known until after a homing procedure is complete or
     // an index pulse is found.  It is always the same scale as the
     // relative position, and thus has the same velocity.
-    int64_t position_raw = 0;
-    float position = 0.0f;
+    int64_t position_raw = 0;  // 位置原始。
+    float position = 0.0f; // 具有参考零点的位置(圈数)
 
     // Has "homing" of some sort been applied to the absolute
     // position.
@@ -332,21 +337,22 @@ class MotorPosition {
       // The position has been referenced to an absolute output position
       kOutput,
     };
-    Homed homed = kRelative;
+    Homed homed = kRelative; // 位置参考零点的状态
 
     // The velocity is the same for both absolute and relative
     // position.
-    float velocity = 0.0f;
+    float velocity = 0.0f; // 输出轴转速(圈数)
 
 
     //////////////////////////////
     /// ROTOR REFERENCED POSITIONS
 
     // The current electrical phase for commutation.
-    bool theta_valid = false;
-    float electrical_theta = 0.0f;
+    bool theta_valid = false;  // 电角度有效。
+    float electrical_theta = 0.0f; // FOC 电角度
 
     template <typename Archive>
+    // 通过归档器 a 逐项访问可序列化的字段。
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(error));
       a->Visit(MJ_NVP(sources));
@@ -365,6 +371,13 @@ class MotorPosition {
     }
   };
 
+  // 初始化 MotorPosition 实例。
+  // persistent_config：负责注册和保存持久化参数。
+  // telemetry_manager：注册可供上位机读取的遥测数据。
+  // aux1_status：辅助端口 1 状态。
+  // aux2_status：辅助端口 2 状态。
+  // aux1_config：辅助端口 1 配置。
+  // aux2_config：辅助端口 2 配置。
   MotorPosition(mjlib::micro::PersistentConfig* persistent_config,
                 mjlib::micro::TelemetryManager* telemetry_manager,
                 const aux::AuxStatus* aux1_status,
@@ -372,13 +385,17 @@ class MotorPosition {
                 const aux::AuxConfig* aux1_config,
                 const aux::AuxConfig* aux2_config)
       : aux_status_{aux1_status, aux2_status},
-        aux_config_{aux1_config, aux2_config} {
+        aux_config_{aux1_config, aux2_config} { // 初始化两个 AUX 端口
+
+    // 注册配置
     persistent_config->Register(
         "motor_position", &config_,
         std::bind(&MotorPosition::HandleConfigUpdate, this));
     persistent_config->Register(
         "motor", &motor_,
         std::bind(&MotorPosition::HandleConfigUpdate, this));
+
+    // 注册遥测信息
     telemetry_manager->Register("motor_position", &status_);
 
     absolute_relative_delta.store(0);
@@ -386,6 +403,7 @@ class MotorPosition {
     HandleConfigUpdate();
   }
 
+  // 检测 AUX 配置版本变化并更新
   void PollMillisecond() {
     if (aux_status_[0]->epoch != aux_epoch_[0] ||
         aux_status_[1]->epoch != aux_epoch_[1]) {
@@ -396,15 +414,18 @@ class MotorPosition {
     }
   }
 
+  // 设置实时控制周期
+  // dt：时间步长。
   void SetRate(float dt) {
     dt_ = dt;
-    const float rate_hz = 1.0f / dt;
+    const float rate_hz = 1.0f / dt;  // 更新频率，单位为赫兹。
 
     // Time constant used to decay a hall velocity estimate once the
     // next edge is overdue.
     hall_overdue_filter_ = 1.0f - (1.0f / (rate_hz * 0.020f));
   }
 
+  // 位置控制
   void ISR_Update() MOTEUS_CCM_ATTRIBUTE {
     // First, fill in each of our sources raw data and do source level
     // filtering.
@@ -415,16 +436,22 @@ class MotorPosition {
   }
 
   // Force the output position to be the given value.
+  // 在中断中以给定的位置重新标定输出坐标。
+  // value：处理中的数值。
   void ISR_SetOutputPosition(float value) MOTEUS_CCM_ATTRIBUTE {
     status_.position = value;
     status_.position_raw = static_cast<int64_t>(static_cast<double>(value) * (1ll << 48));
     status_.homed = Status::kOutput;
   }
 
+  // 整数转为浮点。
+  // value：处理中的数值。
   static float IntToFloat(int64_t value) MOTEUS_CCM_ATTRIBUTE {
     return static_cast<float>(static_cast<int32_t>(value >> 32ll)) / 65536.0f;
   }
 
+  // 浮点转为整数。
+  // value：处理中的数值。
   static int64_t FloatToInt(float value) MOTEUS_CCM_ATTRIBUTE {
     return (1ll << 32) * static_cast<int32_t>((1l << 16) * value);
   }
@@ -437,11 +464,17 @@ class MotorPosition {
   // these helpers, which perform the operation in unsigned (which has
   // well-defined modular wrap) and reinterpret the bit pattern as
   // signed.
+  // 按固定位宽的回绕规则执行加法。
+  // a：回绕算术的左操作数。
+  // b：回绕算术的右操作数。
   static int64_t WrappingAdd(int64_t a, int64_t b) MOTEUS_CCM_ATTRIBUTE {
     return static_cast<int64_t>(
         static_cast<uint64_t>(a) + static_cast<uint64_t>(b));
   }
 
+  // 按固定位宽的回绕规则执行减法。
+  // a：回绕算术的左操作数。
+  // b：回绕算术的右操作数。
   static int64_t WrappingSub(int64_t a, int64_t b) MOTEUS_CCM_ATTRIBUTE {
     return static_cast<int64_t>(
         static_cast<uint64_t>(a) - static_cast<uint64_t>(b));
@@ -452,6 +485,8 @@ class MotorPosition {
   //
   // An absolute encoder could be a actual absolute value, or an index
   // referenced incremental counter.
+  // 选择与绝对编码器周期性读数一致、最接近指定位置的解
+  // value：处理中的数值。
   void ISR_SetOutputPositionNearest(float value) MOTEUS_CCM_ATTRIBUTE {
     MJ_ASSERT(config_.output.source >= 0);
     if (!status_.sources[config_.output.source].active_absolute) {
@@ -466,60 +501,85 @@ class MotorPosition {
     ISR_SetOutputPositionNearestHelper(value);
   }
 
+  // 清除索引/绝对定位有效性，要求重新建立参考
   void ISR_RequireReindex() {
     status_.homed = Status::kRelative;
+    // 来源。
     for (auto& source : status_.sources) {
       source.active_theta = false;
     }
     status_.theta_valid = false;
   }
 
+  // 供调用方读取或更新的运行状态。
   const Status& status() const { return status_; }
+  // 本模块使用的配置。
   Config* config() { return &config_; }
+  // 返回电机。
   BldcServoMotor* motor() { return &motor_; }
 
   // Re-apply configuration and reset all position tracking state.
   // Call after modifying config() to ensure changes take effect.
+  // 应用配置。
   void ApplyConfig() {
     HandleConfigUpdate();
   }
 
   // The high 32 bits of (position - position_relative).
-  std::atomic<int32_t> absolute_relative_delta;
+  std::atomic<int32_t> absolute_relative_delta;  // 绝对相对差值。
 
+  // 将计数差折返到以零为中心的一圈范围内。
+  // value：处理中的数值。
+  // cpr：编码器每圈的计数。
   static float WrapBalancedCpr(float value, float cpr) MOTEUS_CCM_ATTRIBUTE {
-    return WrapCpr(value + 1.5f * cpr, cpr) - 0.5f * cpr;
+    return WrapCpr(value + 1.5f * cpr, cpr) - 0.5f * cpr; // 把计数限制到一个编码器周期内
   }
 
   // Faster variant for ISR use when an inverse cpr has been
   // precomputed.  Callers must pass inv_cpr == 1.0f / cpr.
+  // 把位置差限制到以 0 为中心的周期范围
+  // value：处理中的数值。
+  // cpr：编码器每圈的计数。
+  // inv_cpr：编码器每圈的计数的倒数。
   static float WrapBalancedCpr(float value, float cpr, float inv_cpr)
       MOTEUS_CCM_ATTRIBUTE {
     return WrapCpr(value + 1.5f * cpr, cpr, inv_cpr) - 0.5f * cpr;
   }
 
+  // 将计数折返到一个编码器周期内。
+  // value：处理中的数值。
+  // cpr：编码器每圈的计数。
   static float WrapCpr(float value, float cpr) MOTEUS_CCM_ATTRIBUTE {
     // We would use fmodf, but we're trying to be fast there.
 
-    const int32_t divisor = static_cast<int>(value / cpr);
-    const float mod = value - divisor * cpr;
+    const int32_t divisor = static_cast<int>(value / cpr);  // 分频因子。
+    const float mod = value - divisor * cpr;  // 取模。
     return (mod >= 0.0f) ? mod : (mod + cpr);
   }
 
   // Faster variant for ISR use when an inverse cpr has been
   // precomputed.  Callers must pass inv_cpr == 1.0f / cpr.
+  // 将计数折返到一个编码器周期内。
+  // value：处理中的数值。
+  // cpr：编码器每圈的计数。
+  // inv_cpr：编码器每圈的计数的倒数。
   static float WrapCpr(float value, float cpr, float inv_cpr)
       MOTEUS_CCM_ATTRIBUTE {
-    const int32_t divisor = static_cast<int>(value * inv_cpr);
-    const float mod = value - divisor * cpr;
+    const int32_t divisor = static_cast<int>(value * inv_cpr);  // 分频因子。
+    const float mod = value - divisor * cpr;  // 取模。
     return (mod >= 0.0f) ? mod : (mod + cpr);
   }
 
+  // 将整数计数折返到一个编码器周期内。
+  // value：处理中的数值。
+  // cpr：编码器每圈的计数。
   static uint32_t WrapIntCpr(int32_t value, uint32_t cpr) MOTEUS_CCM_ATTRIBUTE {
     return (value + cpr) % cpr;
   }
 
  private:
+  // 判断所选传感器源能否提供换相角度。
+  // config：本模块使用的配置。
   bool IsThetaCapable(const SourceConfig& config) const MOTEUS_CCM_ATTRIBUTE {
       // TODO: eventually exclude spi options that are incremental
 
@@ -531,17 +591,19 @@ class MotorPosition {
         config.type == SourceConfig::kBissC;
   };
 
+  // 校验配置并预计算减速比、PLL 系数等
   void HandleConfigUpdate() {
-    const auto old_epoch = status_.epoch;
+    const auto old_epoch = status_.epoch;  // 更新前的更新代次。
 
     status_ = {};
 
     status_.epoch = old_epoch + 1;
 
+    // 遍历 motor_.offset 的元素索引。
     for (size_t i = 0; i < motor_.offset.size(); i++) {
-      const size_t next = (i + 1) % motor_.offset.size();
+      const size_t next = (i + 1) % motor_.offset.size();  // 下一。
 
-      const auto delta = std::abs(motor_.offset[next] - motor_.offset[i]);
+      const auto delta = std::abs(motor_.offset[next] - motor_.offset[i]);  // 差值。
       if (delta > 3.5f) {
         // These offsets are unlikely to be suitable for
         // interpolation, trigger a fault.  They may have been
@@ -552,8 +614,9 @@ class MotorPosition {
       }
     }
 
+    // 遍历 config_.sources 的元素索引。
     for (size_t i = 0; i < config_.sources.size(); i++) {
-      auto& source_config = config_.sources[i];
+      auto& source_config = config_.sources[i];  // 来源配置。
 
       source_config.aux_number =
           std::max<uint8_t>(1, std::min<uint8_t>(2, source_config.aux_number));
@@ -564,6 +627,7 @@ class MotorPosition {
 
       source_config.cached_any_compensation_enabled = false;
       if (source_config.compensation_scale != 0.0f) {
+        // 处理中的数值。
         for (const auto value : source_config.compensation_table) {
           if (value != 0.0f) {
             source_config.cached_any_compensation_enabled = true;
@@ -580,30 +644,32 @@ class MotorPosition {
         return;
       }
 
-      const auto* aux_config = aux_config_[source_config.aux_number - 1];
+      const auto* aux_config = aux_config_[source_config.aux_number - 1];  // 辅助端口配置。
 
       switch (source_config.type) {
         case SourceConfig::kUart: {
           using M = aux::UartEncoder::Config::Mode;
-          const auto mode = aux_config->uart.mode;
+          const auto mode = aux_config->uart.mode;  // 模式。
           if (mode == M::kAksim2) {
             source_config.cpr = 4194304;
           } else if (mode == M::kCuiAmt21) {
             source_config.cpr = 16384;
           }
+          // 来源速率，单位为赫兹。
           const float source_rate_hz =
               1000000.0f /
               aux_config->uart.poll_rate_us;
-          const float max_pll_hz = source_rate_hz / 4.0f;
+          const float max_pll_hz = source_rate_hz / 4.0f;  // 锁相环上限，单位为赫兹。
           source_config.pll_filter_hz =
               std::min(source_config.pll_filter_hz, max_pll_hz);
           break;
         }
         case SourceConfig::kBissC: {
+          // 来源速率，单位为赫兹。
           const float source_rate_hz =
               1000000.0f /
               aux_config->bissc.poll_rate_us;
-          const float max_pll_hz = source_rate_hz / 4.0f;
+          const float max_pll_hz = source_rate_hz / 4.0f;  // 锁相环上限，单位为赫兹。
           source_config.pll_filter_hz =
               std::min(source_config.pll_filter_hz, max_pll_hz);
           break;
@@ -611,7 +677,7 @@ class MotorPosition {
         case SourceConfig::kSpi: {
           // For some source types, we know what the CPRs have to be.
           using M = aux::Spi::Config::Mode;
-          const auto mode = aux_config->spi.mode;
+          const auto mode = aux_config->spi.mode;  // 模式。
           if (mode == M::kAs5047 || mode == M::kOnboardAs5047) {
             source_config.cpr = 16384;
           } else if (mode == M::kMa732 ||
@@ -631,10 +697,11 @@ class MotorPosition {
           // approximately how low they will be.  Ensure that our PLL
           // filter bandwidth is no more than 1/10th of the expected
           // update rate.
+          // 来源速率，单位为赫兹。
           const float source_rate_hz =
               1000000.0f /
               aux_config->i2c.devices[source_config.i2c_device].poll_rate_us;
-          const float max_pll_hz = source_rate_hz / 4.0f;
+          const float max_pll_hz = source_rate_hz / 4.0f;  // 锁相环上限，单位为赫兹。
           source_config.pll_filter_hz =
               std::min(source_config.pll_filter_hz, max_pll_hz);
           break;
@@ -702,7 +769,8 @@ class MotorPosition {
             status_.error = Status::kInvalidConfig;
             return;
           }
-          const float inverse = 1.0f / config_.rotor_to_output_ratio;
+          const float inverse = 1.0f / config_.rotor_to_output_ratio;  // 逆。
+          // 非积分。
           const bool non_integral =
               std::abs(std::round(inverse) - inverse) > 0.001f;
           if (non_integral) {
@@ -737,6 +805,7 @@ class MotorPosition {
         return;
       }
       // It must be referenced to the output.
+      // 输出参考配置。
       const auto& output_reference_config =
           config_.sources[config_.output.reference_source];
       if (output_reference_config.reference != SourceConfig::kOutput &&
@@ -758,6 +827,7 @@ class MotorPosition {
 
     config_.output.sign = (config_.output.sign >= 0) ? 1 : -1;
 
+    // 减速比
     const float encoder_ratio =
         (output_config_->reference == SourceConfig::kRotor ?
          config_.rotor_to_output_ratio :
@@ -781,9 +851,10 @@ class MotorPosition {
     output_encoder_step_hb_3_4_ =
         (output_encoder_step_ / 4 * 3) >> 32;
 
+    // 遍历 pll_filter_constants_ 的元素索引。
     for (size_t i = 0; i < pll_filter_constants_.size(); i++) {
-      const auto& config = config_.sources[i];
-      auto& constants = pll_filter_constants_[i];
+      const auto& config = config_.sources[i];  // 本模块使用的配置。
+      auto& constants = pll_filter_constants_[i];  // 常数。
 
       // w_n = natural frequency, not the 3dB cutoff frequency
       //
@@ -829,47 +900,55 @@ class MotorPosition {
       //  r(zeta) = sqrt((2 + 4 * zeta ** 2 + sqrt((2 + 4 * zeta ** 2) ** 2 + 4)) / 2)
       //
       // r(1.0) ~= 2.48
-      const float w_n = (config.pll_filter_hz / 2.48f) * k2Pi;
-      const float zeta = 1.0f;
+      const float w_n = (config.pll_filter_hz / 2.48f) * k2Pi; // PLL 参数
+      const float zeta = 1.0f;  // 位置锁相环的阻尼比。
       constants.kp = 2.0f * zeta * w_n;
       constants.ki = w_n * w_n;
     }
   }
 
+  // 在中断中更新状态。
   void ISR_UpdateState() MOTEUS_CCM_ATTRIBUTE {
     if (status_.error != Status::kNone) { return; }
 
-    ISR_UpdateCommutation();
-    ISR_UpdateOutput();
+    ISR_UpdateCommutation(); // 计算电角度
+    ISR_UpdateOutput(); // 计算关节位置、速度、绝对位置
   }
 
+  // 转子电角度
   void ISR_UpdateCommutation() MOTEUS_CCM_ATTRIBUTE {
-    const auto& commutation_config = *commutation_config_;
-    const auto& commutation_status = *commutation_status_;
+    const auto& commutation_config = *commutation_config_;  // 换相配置。
+    const auto& commutation_status = *commutation_status_;  // 换相状态。
 
-    if (commutation_status.active_theta) {
+    if (commutation_status.active_theta) { // 将编码器计数转换为机械圈数
+      // 比值。
       const float ratio =
           commutation_status.filtered_value / commutation_config.cpr;
 
       status_.theta_valid = true;
+      // 电角度
       status_.electrical_theta = WrapZeroToTwoPi(
           ratio * commutation_pole_scale_ / commutation_rotor_scale_ +
           lerp(motor_.offset, 1.0f, ratio));
     }
   }
 
+  // 减速器输出端的位置、速度
   void ISR_UpdateOutput() MOTEUS_CCM_ATTRIBUTE {
-    const auto& output_status = *output_status_;
+    const auto& output_status = *output_status_;  // 输出状态。
 
     if (output_status.active_velocity) {
+      // 编码器比值。
       const float encoder_ratio =
           config_.output.sign == 1 ?
           (output_status.filtered_value / output_config_->cpr) :
           (1.0f - output_status.filtered_value / output_config_->cpr);
+      // 缩放后编码器比值。
       const float scaled_encoder_ratio =
           config_.output.sign == 1 ?
           (output_status.filtered_value * output_cpr_scale_) :
           (output_config_->cpr - output_status.filtered_value) * std::abs(output_cpr_scale_);
+      // 缩放后整数编码器比值。
       const int64_t scaled_int_encoder_ratio =
           (1ll << 24) * static_cast<int32_t>((1l << 24) * scaled_encoder_ratio);
 
@@ -882,13 +961,14 @@ class MotorPosition {
       // We can update our relative position at least.
       status_.position_relative_valid = true;
       status_.position_relative_ever_valid = true;
-      const auto old_position_relative_raw = status_.position_relative_raw;
+      const auto old_position_relative_raw = status_.position_relative_raw;  // 更新前的位置相对原始。
 
       // We update our relative position by adding in the current
       // encoder offset to the "modulo" number of the encoder.  The
       // modulo number only increments in exact integral full encoder
       // cycles.  This ensures that our relative position remains
       // exactly in sync with the encoder value.
+      // 取模差值。
       const auto modulo_delta =
           WrappingSub(status_.position_relative_raw,
                       status_.position_relative_modulo);
@@ -911,6 +991,7 @@ class MotorPosition {
       // Since position_relative is integral and exact, we can exactly
       // update our absolute position with no loss by applying its
       // incremental change to the absolute position.
+      // 相对差值。
       const auto relative_delta =
           WrappingSub(status_.position_relative_raw,
                       old_position_relative_raw);
@@ -921,12 +1002,14 @@ class MotorPosition {
       if (output_status.active_absolute &&
           status_.homed == Status::kRelative) {
         // Latch the current position
+        // 浮点格式的首次输出位置。
         const float float_first_output =
             WrapBalancedCpr(
                 (scaled_encoder_ratio +
                  config_.output.offset * config_.output.sign),
                 output_ambiguity_scale_);
 
+        // 用内部 64 位位置格式表示的首次输出位置。
         const int64_t int64_first_output =
             (1ll << 24) * static_cast<int32_t>((1l << 24) * float_first_output);
 
@@ -940,7 +1023,7 @@ class MotorPosition {
       // for non-hall sources and in slow mode).
       status_.velocity =
           (output_status.integral - output_status.hall_bias_est) *
-          output_cpr_scale_;
+          output_cpr_scale_; // 输出轴速度
     }
 
     if (!output_status.active_velocity &&
@@ -969,6 +1052,7 @@ class MotorPosition {
       if (status_.homed == Status::kRotor) {
         ISR_SetOutputPositionNearestHelper(0.0);
       } else if (status_.homed == Status::kRelative) {
+        // 强制设置输出轴绝对位置
         ISR_SetOutputPosition(
             WrapBalancedCpr(
                 ((status_.sources[config_.output.reference_source].filtered_value /
@@ -980,23 +1064,29 @@ class MotorPosition {
     }
   }
 
+  // 读取各编码器数据
+  // 编码器零点偏移
+  // 非线性误差补偿
+  // PLL 位置滤波
+  // 速度估计
   void ISR_UpdateSources() MOTEUS_CCM_ATTRIBUTE {
+    // 最多3种编码器(SPI、UART、Hall、I2C、正交编码器)
     for (size_t i = 0; i < status_.sources.size(); i++) {
-      const auto& config = config_.sources[i];
-      bool reset_to_compensated = false;
+      const auto& config = config_.sources[i];  // 本模块使用的配置。
+      bool reset_to_compensated = false;  // 复位转为补偿后。
 
       if (config.type == SourceConfig::kNone) {
         continue;
       }
 
-      auto& status = status_.sources[i];
-      const auto& filter = pll_filter_constants_[i];
+      auto& status = status_.sources[i];  // 供调用方读取或更新的运行状态。
+      const auto& filter = pll_filter_constants_[i];  // 滤波。
 
-      bool updated = false;
-      const bool old_active_theta = status.active_theta;
-      const bool old_active_velocity = status.active_velocity;
+      bool updated = false;  // 已更新。
+      const bool old_active_theta = status.active_theta;  // 更新前的有效电角度。
+      const bool old_active_velocity = status.active_velocity;  // 更新前的当前反馈可用于估算速度。
 
-      const auto* this_aux = aux_status_[config.aux_number - 1];
+      const auto* this_aux = aux_status_[config.aux_number - 1];  // 当前辅助端口。
       if (this_aux->error != aux::AuxError::kNone) {
         status_.error = Status::kSourceError;
         status.active_theta = false;
@@ -1006,11 +1096,11 @@ class MotorPosition {
       }
 
       switch (config.type) {
-        case SourceConfig::kSpi: {
+        case SourceConfig::kSpi: { // SPI 编码器处理
           // We check this in HandleConfigUpdate
           // MJ_ASSERT(config.aux_number == 1);
 
-          const auto* spi_data = &this_aux->spi;
+          const auto* spi_data = &this_aux->spi;  // SPI 数据。
           if (!spi_data->active) { break; }
           status.raw = spi_data->value;
 
@@ -1021,7 +1111,7 @@ class MotorPosition {
           break;
         }
         case SourceConfig::kUart: {
-          const auto* uart_data = &this_aux->uart;
+          const auto* uart_data = &this_aux->uart;  // UART 数据。
           if (!uart_data->active) { break; }
           status.raw = uart_data->value;
 
@@ -1032,7 +1122,7 @@ class MotorPosition {
           break;
         }
         case SourceConfig::kBissC: {
-          const auto* bissc_data = &this_aux->bissc;
+          const auto* bissc_data = &this_aux->bissc;  // BiSS-C 数据。
           if (!bissc_data->active) { break; }
           status.raw = bissc_data->value;
 
@@ -1043,7 +1133,7 @@ class MotorPosition {
           break;
         }
         case SourceConfig::kSineCosine: {
-          const auto* sc_data = &this_aux->sine_cosine;
+          const auto* sc_data = &this_aux->sine_cosine;  // sc 数据。
 
           if (!sc_data->active) { break; }
           status.raw = sc_data->value;
@@ -1054,7 +1144,7 @@ class MotorPosition {
           break;
         }
         case SourceConfig::kI2C: {
-          const auto* i2c_data = &this_aux->i2c.devices[config.i2c_device];
+          const auto* i2c_data = &this_aux->i2c.devices[config.i2c_device];  // i2c 数据。
           if (!i2c_data->active) { break; }
           status.raw = i2c_data->value;
 
@@ -1063,27 +1153,30 @@ class MotorPosition {
               config.offset, config.sign, config.cpr, true, &status);
           break;
         }
-        case SourceConfig::kHall: {
-          const auto* hall_data = &this_aux->hall;
+        case SourceConfig::kHall: { //HALL编码器处理
+          const auto* hall_data = &this_aux->hall;  // 霍尔数据。
           if (!hall_data->active) { break; }
           status.raw = hall_data->bits;
 
-          const uint32_t cpr = kHallCounts / 2 * motor_.poles;
+          const uint32_t cpr = kHallCounts / 2 * motor_.poles;  // 编码器每圈的计数。
+          // 加上配置偏移后的当前读数。
           const int32_t current_with_offset =
               ((hall_data->count +
                 static_cast<int32_t>(config.offset)) * config.sign +
                kHallCounts) % kHallCounts;
+          // 更新前的使用偏移量。
           const int32_t old_with_offset =
               status.offset_value % kHallCounts;
+          // 差值。
           const int32_t delta =
               (current_with_offset - old_with_offset +
                kHallCounts + kHallCounts / 2) %
               kHallCounts -
               (kHallCounts / 2);
 
-          const uint32_t new_value = (status.offset_value + cpr + delta) % cpr;
+          const uint32_t new_value = (status.offset_value + cpr + delta) % cpr;  // 新数值。
 
-          const auto old_delta = status.old_delta;
+          const auto old_delta = status.old_delta;  // 更新前的差值。
           if (delta != 0) {
             status.old_delta = delta;
           }
@@ -1094,8 +1187,9 @@ class MotorPosition {
               &status);
 
           if (updated) {
-            const auto ratio = status.time_since_update * config.pll_filter_hz;
-            const bool hall_reversal = (delta * old_delta < 0.0f);
+            // 低速模式使用两个相邻边沿间隔计算速度
+            const auto ratio = status.time_since_update * config.pll_filter_hz; // PLL 模式与低速模式切换
+            const bool hall_reversal = (delta * old_delta < 0.0f);  // 霍尔反转。
 
             // Two-edge velocity, free of the open-collector rise/fall
             // asymmetry: pairing this interval with the previous one
@@ -1190,13 +1284,13 @@ class MotorPosition {
           break;
         }
         case SourceConfig::kQuadrature: {
-          const auto* quad_status = &this_aux->quadrature;
+          const auto* quad_status = &this_aux->quadrature;  // 正交编码器状态。
           if (!quad_status->active) { break; }
-          const auto old_raw = status.raw;
-          const auto old_filtered_value = status.filtered_value;
+          const auto old_raw = status.raw;  // 上一采样周期的原始编码器读数。
+          const auto old_filtered_value = status.filtered_value;  // 更新前的滤波后数值。
 
           status.raw = quad_status->value;
-          const auto delta = WrapIntCpr(status.raw - old_raw, config.cpr);
+          const auto delta = WrapIntCpr(status.raw - old_raw, config.cpr);  // 差值。
           status.offset_value = WrapIntCpr(
               static_cast<int32_t>(status.offset_value + delta * config.sign),
               config.cpr);
@@ -1205,6 +1299,7 @@ class MotorPosition {
 
           if (!status.active_theta &&
               config.incremental_index >= 1) {
+            // 索引状态。
             const auto* index_status =
                 &aux_status_[config.incremental_index == 2 ? 1 : 0]->index;
             // TODO: Maybe optionally require a minimum velocity?
@@ -1219,10 +1314,12 @@ class MotorPosition {
                 // position.  In order for our "position_relative" to
                 // remain continuous, the modulo must be updated
                 // correspondingly.
+                // 比值。
                 const float ratio = WrapBalancedCpr(
                     static_cast<float>(status.offset_value) -
                     static_cast<float>(old_filtered_value),
                     config.cpr) * output_cpr_scale_;
+                // 调整量。
                 const int64_t adjustment =
                     (1ll << 24) * static_cast<int32_t>((1l << 24) * ratio);
                 status_.position_relative_modulo =
@@ -1234,7 +1331,7 @@ class MotorPosition {
           break;
         }
         case SourceConfig::kIndex: {
-          const auto& index_status = &this_aux->index;
+          const auto& index_status = &this_aux->index;  // 索引状态。
           if (!index_status->active) { break; }
           if (index_status->value) {
             status.offset_value = config.offset;
@@ -1253,8 +1350,8 @@ class MotorPosition {
         }
       }
 
-      const float cpr = config.cpr;
-      const float inv_cpr = config.cached_inv_cpr;
+      const float cpr = config.cpr;  // 编码器每圈的计数。
+      const float inv_cpr = config.cached_inv_cpr;  // 编码器每圈的计数的倒数。
 
       if (config.debug_override >= 0) {
         status.active_theta = true;
@@ -1264,7 +1361,7 @@ class MotorPosition {
         status.compensated_value = config.debug_override;
         status.filtered_value = config.debug_override;
         updated = true;
-      } else if (config.cached_any_compensation_enabled) {
+      } else if (config.cached_any_compensation_enabled) { // 补偿表插值得到的每圈误差修正比例
         status.compensated_value =
             WrapCpr(
                 status.offset_value +
@@ -1299,8 +1396,10 @@ class MotorPosition {
           // We check this in config.
           // MJ_ASSERT(config.pll_filter.enabled);
 
+          // PLL 滤波
           const float unwrapped_error =
               -(status.filtered_value - status.compensated_value);
+          // 记录本次操作的错误状态。
           const float error =
               WrapBalancedCpr(unwrapped_error, cpr, inv_cpr);
 
@@ -1321,13 +1420,14 @@ class MotorPosition {
           // downstream.  The loop state itself is left raw, so the
           // filter keeps its full acceleration tracking and the slow
           // estimate never injects v2's transient lag.
-          if (config.type == SourceConfig::kHall && status.hall_v2 != 0.0f) {
+          if (config.type == SourceConfig::kHall && status.hall_v2 != 0.0f) { // 速度偏置自适应
             status.hall_bias_est += kHallBiasAdapt *
                 ((status.integral - status.hall_v2) - status.hall_bias_est);
           }
 
           // We don't let our velocity get beyond 1 revolution in 8
           // encoder samples.
+          // 速度上限。
           const float max_velocity =
               0.125f * cpr / status.time_since_update;
           status.integral =
@@ -1359,13 +1459,14 @@ class MotorPosition {
       }
 
       if (config.type == SourceConfig::kHall) {
+        // 误差。
         const auto err =
             WrapBalancedCpr(
                 status.filtered_value - status.compensated_value,
                 cpr, inv_cpr);
-        const float velocity_sign = status.velocity > 0.0f ? 1.0f : -1.0f;
-        const float signed_err = err * velocity_sign;
-        const float max_err = std::min(1.0f, 0.5f + std::abs(status.velocity) / 10.0f);
+        const float velocity_sign = status.velocity > 0.0f ? 1.0f : -1.0f;  // 速度符号。
+        const float signed_err = err * velocity_sign;  // 有符号误差。
+        const float max_err = std::min(1.0f, 0.5f + std::abs(status.velocity) / 10.0f);  // 误差上限。
         // Decay the stale velocity only once the next edge is
         // overdue.  In slow mode the dead-reckoned error sweeps
         // 0 -> 1 count every inter-edge interval by construction, so
@@ -1397,6 +1498,7 @@ class MotorPosition {
         // The position clamp below needs no time evidence: past the
         // boundary the position is provably wrong regardless.
         if (signed_err > max_err) {
+          // 逾期。
           const bool overdue =
               (status.prev_time_since_update <= 0.0f) ||
               (status.time_since_update >
@@ -1415,6 +1517,7 @@ class MotorPosition {
           // If we actually were updated and are being used for
           // commutation, further ensure that we are no more than 0.5
           // away at the transition point.
+          // 误差 2。
           const float err2 = WrapBalancedCpr(
               status.filtered_value - status.compensated_value,
               cpr, inv_cpr);
@@ -1444,20 +1547,24 @@ class MotorPosition {
             status.slow_count >= 3 &&
             config.hall_lost_tracking_scale > 0.0f &&
             config.hall_lost_tracking_tau_s > 0.0f) {
+          // 缩放后。
           const float scaled = config.hall_lost_tracking_scale *
               status.prev_time_since_update;
+          // 本次判断使用的阈值。
           const float threshold =
               (status.prev_time_since_update > 0.0f) ?
               std::min(scaled, config.hall_lost_tracking_max_s) :
               config.hall_lost_tracking_max_s;
           if (status.time_since_update > threshold) {
+            // 本周期向霍尔扇区中心收敛的权重。
             const float alpha = dt_ / config.hall_lost_tracking_tau_s;
+            // 目标位置与当前估计之间的误差。
             const float target_err = WrapBalancedCpr(
                 (status.compensated_value + 0.5f) - status.filtered_value,
                 cpr, inv_cpr);
             status.filtered_value = WrapCpr(
                 status.filtered_value + alpha * target_err,
-                cpr, inv_cpr);
+                cpr, inv_cpr); // 堵转或 Hall 丢失跟踪恢复
             status.velocity *= (1.0f - alpha);
             status.integral *= (1.0f - alpha);
           }
@@ -1468,12 +1575,24 @@ class MotorPosition {
     }
   }
 
+  // 在中断中将输入钳位到给定范围。
+  // value：处理中的数值。
+  // min：允许范围的下界。
+  // max：允许范围的上界。
   static float ISR_Limit(float value, float min, float max) MOTEUS_CCM_ATTRIBUTE {
     if (value < min) { return min; }
     if (value > max) { return max; }
     return value;
   }
 
+  // 编码器偏移、方向、数据更新标志
+  // nonce：每收到新样本时递增，用于区分连续两次读数。
+  // value：处理中的数值。
+  // offset：偏移量。
+  // sign：决定输出方向的符号。
+  // cpr：编码器每圈的计数。
+  // active_absolute：当前反馈能提供绝对位置参考。
+  // status：供调用方读取或更新的运行状态。
   bool ISR_UpdateAbsoluteSource(
       uint8_t nonce, uint32_t value,
       int32_t offset,
@@ -1485,18 +1604,23 @@ class MotorPosition {
 
     status->offset_value = WrapIntCpr(
         (static_cast<int32_t>(value) + offset) * sign, cpr);
-    status->nonce = nonce;
+    status->nonce = nonce; // cnt计数
     status->active_velocity = true;
     status->active_theta = true;
     status->active_absolute = active_absolute;
     return true;
   }
 
+  // 双编码器绝对位置
+  // value：处理中的数值。
   void ISR_SetOutputPositionNearestHelper(float value) MOTEUS_CCM_NOINLINE_ATTRIBUTE {
+    // 输出状态。
     const auto& output_status =
         status_.sources[config_.output.source];
+    // 输出配置。
     const auto& output_config =
         config_.sources[config_.output.source];
+    // 输出数值。
     const float output_value =
         WrapBalancedCpr(
             ((output_status.filtered_value / output_config.cpr) *
@@ -1506,11 +1630,14 @@ class MotorPosition {
 
     [&]() {
       if (config_.output.reference_source >= 0) {
+        // 参考来源。
         const auto& reference_source =
             status_.sources[config_.output.reference_source];
+        // 参考配置。
         const auto& reference_config =
             config_.sources[config_.output.reference_source];
 
+        // 参考数值。
         const float reference_value =
             WrapBalancedCpr(
                 (reference_source.filtered_value / reference_config.cpr +
@@ -1524,17 +1651,21 @@ class MotorPosition {
           // to use the reference to resolve the reduction ambiguity, then
           // count integral multiples from the requested value.
 
+          // 积分偏移量下限。
           const float integral_offsets_lower =
               std::floor(reference_value / output_ambiguity_scale_);
+          // 积分偏移量上限。
           const float integral_offsets_upper =
               integral_offsets_lower + 1;
 
+          // 解析或查找得到的可选下限数值。
           const float maybe_lower_value =
               integral_offsets_lower * output_ambiguity_scale_ + output_value;
+          // 解析或查找得到的可选上限数值。
           const float maybe_upper_value =
               integral_offsets_upper * output_ambiguity_scale_ + output_value;
 
-          float first_disambiguation = 0.0f;
+          float first_disambiguation = 0.0f;  // 首次消除圈数歧义。
 
           if (std::abs(maybe_lower_value - reference_value) <
               std::abs(maybe_upper_value - reference_value)) {
@@ -1544,8 +1675,8 @@ class MotorPosition {
           }
 
           // Now do the integral number of counts from the requested value.
-          const float requested_offset = std::round(value - first_disambiguation);
-          const float final_value = first_disambiguation + requested_offset;
+          const float requested_offset = std::round(value - first_disambiguation);  // 请求的偏移量。
+          const float final_value = first_disambiguation + requested_offset;  // 最终数值。
 
           status_.position_raw = FloatToInt(final_value);
 
@@ -1562,8 +1693,10 @@ class MotorPosition {
       // We are going to assume we have no reference.  In this case,
       // we just disambiguate to the nearest output source ambiguity.
 
+      // 积分偏移量。
       const float integral_offsets =
           std::round((value - output_value) / output_ambiguity_scale_);
+      // 最终数值。
       const float final_value =
           output_value + integral_offsets * output_ambiguity_scale_;
       status_.position_raw = FloatToInt(final_value);
@@ -1577,17 +1710,23 @@ class MotorPosition {
   }
 
   template <typename Array>
+  // 对周期校准表做线性插值
+  // array：数组。
+  // scale：比例系数。
+  // ratio：比值。
   static float lerp(const Array& array, float scale, float ratio) {
-    const auto array_size = array.size();
+    const auto array_size = array.size();  // 数组大小。
 
+    // 左侧索引。
     const auto left_index =
         std::min<int>(array_size - 1, ratio * array_size);
 
-    const auto right_index = (left_index + 1) % array_size;
+    const auto right_index = (left_index + 1) % array_size;  // 右侧索引。
+    // 比例。
     const auto fraction =
         (ratio - static_cast<float>(left_index) / array_size) * array_size;
-    const float left_comp = array[left_index] * scale;
-    const float right_comp = array[right_index] * scale;
+    const float left_comp = array[left_index] * scale;  // 左侧补偿。
+    const float right_comp = array[right_index] * scale;  // 右侧补偿。
 
     // You might think that
     //
@@ -1597,20 +1736,20 @@ class MotorPosition {
     return (left_comp * (1.0f - fraction)) + (right_comp * fraction);
   }
 
-  Config config_;
-  BldcServoMotor motor_;
-  Status status_;
+  Config config_;  // 本实例保留的运行配置。
+  BldcServoMotor motor_;  // 电机。
+  Status status_;  // 供模块维护和上报的状态。
 
-  const aux::AuxStatus* const aux_status_[2];
-  const aux::AuxConfig* const aux_config_[2];
-  uint8_t aux_epoch_[2] = {};
+  const aux::AuxStatus* const aux_status_[2];  // 辅助端口状态。
+  const aux::AuxConfig* const aux_config_[2];  // 辅助端口配置。
+  uint8_t aux_epoch_[2] = {};  // 辅助端口更新代次。
 
-  mjlib::base::inplace_function<void ()> config_updated_;
+  mjlib::base::inplace_function<void ()> config_updated_;  // 配置已更新。
 
   // Values cached after config changes to make runtime computation
   // faster.
-  float dt_ = 1.0f / 30000.0f;
-  float hall_overdue_filter_ = 1.0f;
+  float dt_ = 1.0f / 30000.0f;  // 位置估算器的更新周期，单位为秒。
+  float hall_overdue_filter_ = 1.0f;  // 霍尔逾期滤波。
 
   // How late a hall edge must be, relative to the previous inter-edge
   // interval, before dead-reckoning past the sector boundary decays
@@ -1618,32 +1757,33 @@ class MotorPosition {
   // prev_time_since_update is zero and the decay applies as soon as
   // the boundary is crossed).  Sized to cover typical hall placement
   // spread of a few percent.
-  static constexpr float kHallOverdueMargin = 1.05f;
+  static constexpr float kHallOverdueMargin = 1.05f;  // 霍尔逾期裕量。
 
   // Per-edge adaptation rate of the DC bias estimate (hall_bias_est).
   // This is set somewhat arbitrarily to get decent results across a
   // range of accelerations on test data.  Ideally it would be instead
   // structured to be relative to the configured PLL bandwidth, but
   // that is work, and this is "good enough" for now.
+  // PLL 估计速度与双边沿参考速度进行比较，慢慢估计系统性偏差，再从对外报告的速度中减掉
   static constexpr float kHallBiasAdapt = 0.02f;
 
-  const SourceConfig* commutation_config_ = nullptr;
-  const SourceStatus* commutation_status_ = nullptr;
-  float commutation_pole_scale_ = 1.0f;
-  float commutation_rotor_scale_ = 1.0f;
-  float output_ambiguity_scale_ = 1.0f;
-  const SourceConfig* output_config_ = nullptr;
-  const SourceStatus* output_status_ = nullptr;
-  float output_cpr_scale_ = 1.0f;
-  int64_t output_encoder_step_ = 0;
-  int32_t output_encoder_step_hb_1_4_ = 0;
-  int32_t output_encoder_step_hb_3_4_ = 0;
+  const SourceConfig* commutation_config_ = nullptr;  // 换相配置。
+  const SourceStatus* commutation_status_ = nullptr;  // 换相状态。
+  float commutation_pole_scale_ = 1.0f; // 计算极对数对应的电角度系数
+  float commutation_rotor_scale_ = 1.0f;  // 换相转子比例系数。
+  float output_ambiguity_scale_ = 1.0f;  // 输出歧义比例系数。
+  const SourceConfig* output_config_ = nullptr;  // 输出配置。
+  const SourceStatus* output_status_ = nullptr;  // 输出状态。
+  float output_cpr_scale_ = 1.0f;  // 输出每圈计数比例系数。
+  int64_t output_encoder_step_ = 0;  // 输出编码器每个计数对应的内部位置增量。
+  int32_t output_encoder_step_hb_1_4_ = 0;  // 输出编码器步长 hb14。
+  int32_t output_encoder_step_hb_3_4_ = 0;  // 输出编码器步长 hb34。
 
   struct PllFilterConstants {
-    float kp = 0.0f;
-    float ki = 0.0f;
+    float kp = 0.0f;  // 比例增益。
+    float ki = 0.0f;  // 积分增益。
   };
-  std::array<PllFilterConstants, kNumSources> pll_filter_constants_;
+  std::array<PllFilterConstants, kNumSources> pll_filter_constants_;  // 锁相环滤波常数。
 };
 
 }
@@ -1653,9 +1793,10 @@ namespace base {
 
 template<>
 struct IsEnum<moteus::MotorPosition::SourceConfig::Type> {
-  static constexpr bool value = true;
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
 
   using T = moteus::MotorPosition::SourceConfig::Type;
+  // 返回映射。
   static constexpr std::array<std::pair<T, const char*>, T::kNumTypes> map() {
     return { {
         { T::kNone, "none" },
@@ -1674,9 +1815,10 @@ struct IsEnum<moteus::MotorPosition::SourceConfig::Type> {
 
 template <>
 struct IsEnum<moteus::MotorPosition::SourceConfig::Reference> {
-  static constexpr bool value = true;
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
 
   using R = moteus::MotorPosition::SourceConfig::Reference;
+  // 返回映射。
   static constexpr std::array<std::pair<R, const char*>, 2> map() {
     return { {
         { R::kRotor, "rotor" },
@@ -1687,9 +1829,10 @@ struct IsEnum<moteus::MotorPosition::SourceConfig::Reference> {
 
 template <>
 struct IsEnum<moteus::MotorPosition::Status::Error> {
-  static constexpr bool value = true;
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
 
   using E = moteus::MotorPosition::Status::Error;
+  // 返回映射。
   static constexpr std::array<std::pair<E, const char*>, E::kNumErrors> map() {
     return { {
         { E::kNone, "none" },
@@ -1703,9 +1846,10 @@ struct IsEnum<moteus::MotorPosition::Status::Error> {
 
 template <>
 struct IsEnum<moteus::MotorPosition::Status::Homed> {
-  static constexpr bool value = true;
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
 
   using H = moteus::MotorPosition::Status::Homed;
+  // 返回映射。
   static constexpr std::array<std::pair<H, const char*>, 3> map() {
     return { {
         { H::kRelative, "relative" },

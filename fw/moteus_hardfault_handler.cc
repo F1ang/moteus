@@ -17,16 +17,18 @@
 #include "fw/stm32.h"
 
 extern "C" {
+// 硬件故障处理hardfault
+// hardfault_args：硬件故障参数。
 void hard_fault_handler_c (unsigned int * hardfault_args)
 {
-  volatile unsigned int stacked_r0;
-  volatile unsigned int stacked_r1;
-  volatile unsigned int stacked_r2;
-  volatile unsigned int stacked_r3;
-  volatile unsigned int stacked_r12;
-  volatile unsigned int stacked_lr;
-  volatile unsigned int stacked_pc;
-  volatile unsigned int stacked_psr;
+  volatile unsigned int stacked_r0;  // 异常入栈的 r0。
+  volatile unsigned int stacked_r1;  // 异常入栈的 r1。
+  volatile unsigned int stacked_r2;  // 异常入栈的 r2。
+  volatile unsigned int stacked_r3;  // 异常入栈的 r3。
+  volatile unsigned int stacked_r12;  // 异常入栈的 r12。
+  volatile unsigned int stacked_lr;  // 异常入栈的 lr。
+  volatile unsigned int stacked_pc;  // 异常入栈的 pc。
+  volatile unsigned int stacked_psr;  // 异常入栈的 psr。
 
   stacked_r0 = ((unsigned long) hardfault_args[0]);
   (void)stacked_r0;
@@ -51,17 +53,19 @@ void hard_fault_handler_c (unsigned int * hardfault_args)
   // here.
   moteus::MoteusEnsureOff();
 
-  const auto debug_led = moteus::g_hw_pins.debug_led1;
+  const auto debug_led = moteus::g_hw_pins.debug_led1;  // 调试指示灯。
+  // io 端口。
   volatile GPIO_TypeDef* io_port =
       (debug_led == PF_0) ? GPIOF :
       (debug_led == PB_15) ? GPIOB :
       GPIOF;
+  // 用于选择目标位的掩码。
   const uint32_t bitmask =
       (debug_led == PF_0) ? (1 << 0) :
       (debug_led == PB_15) ? (1 << 15) :
       (1 << 0);
 
-  moteus::MillisecondTimer timer;
+  moteus::MillisecondTimer timer;  // 提供时基的定时器。
 
   while (1) {
     io_port->ODR &= ~bitmask;

@@ -31,6 +31,24 @@ using mjlib::base::Limit;
 
 namespace moteus {
 
+// CAN 报文
+//    ↓
+// Multiplex 解码
+//    ↓
+// MoteusController::Write()
+//    ↓
+// CommandData
+//    ↓
+// MoteusController::Poll()
+//    ↓
+// BldcServo::Command()
+//    ↓
+// 位置控制 / 电流控制
+//    ↓
+// FOC
+//    ↓
+// PWM 输出
+
 using Value = multiplex::MicroServer::Value;
 
 namespace {
@@ -44,9 +62,12 @@ namespace {
 // Version 5: The "rezero state" was renamed to "home state" and the
 // enumeration has new meaning.
 
-constexpr int kRegisterMapVersion = 5;
+constexpr int kRegisterMapVersion = 5;  // 固件公开的寄存器映射表版本。
 
 template <typename T>
+// 将整数包装成协议选用的数据类型。
+// value：处理中的数值。
+// type：类型。
 Value IntMapping(T value, size_t type) {
   switch (type) {
     case 0: return static_cast<int8_t>(value);
@@ -59,20 +80,28 @@ Value IntMapping(T value, size_t type) {
 }
 
 template <typename T>
-Value ScaleSaturate(float value, float scale) {
+// value：按协议比例编码前的物理量。
+// scale：比例系数。
+Value ScaleSaturate(float value, float scale) { // 将内部浮点数转换成经过缩放的整数，并执行限幅
   if (!std::isfinite(value)) {
     return std::numeric_limits<T>::min();
   }
 
-  const float scaled = value / scale;
-  const auto max = std::numeric_limits<T>::max();
-  const auto float_max = static_cast<float>(max);
+  const float scaled = value / scale;  // 缩放后。
+  const auto max = std::numeric_limits<T>::max();  // 允许范围的上界。
+  const auto float_max = static_cast<float>(max);  // 浮点最大。
 
   // We purposefully limit to +- max, rather than to min.  The minimum
   // value for our two's complement types is reserved for NaN.
   return static_cast<T>(Limit<float>(scaled, -float_max, float_max));
 }
 
+// 按协议数值类型选择缩放因子并编码寄存器值。
+// value：按协议比例编码前的物理量。
+// int8_scale：使用 8 位整数编码物理量时每个最低有效位的量值。
+// int16_scale：使用 16 位整数编码物理量时每个最低有效位的量值。
+// int32_scale：使用 32 位整数编码物理量时每个最低有效位的量值。
+// type：类型。
 Value ScaleMapping(float value,
                    float int8_scale, float int16_scale, float int32_scale,
                    size_t type) {
@@ -86,66 +115,104 @@ Value ScaleMapping(float value,
   return Value(static_cast<int8_t>(0));
 }
 
+// 按协议分辨率换算位置。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScalePosition(float value, size_t type) {
   return ScaleMapping(value, 0.01f, 0.0001f, 0.00001f, type);
 }
 
+// 按协议分辨率换算速度。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleVelocity(float value, size_t type) {
   return ScaleMapping(value, 0.1f, 0.00025f, 0.00001f, type);
 }
 
+// 按协议分辨率换算加速度。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleAcceleration(float value, size_t type) {
   return ScaleMapping(value, 0.05f, 0.001f, 0.00001f, type);
 }
 
+// 按协议分辨率换算温度。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleTemperature(float value, size_t type) {
   return ScaleMapping(value, 1.0f, 0.1f, 0.001f, type);
 }
 
+// 按协议分辨率换算 PWM。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScalePwm(float value, size_t type) {
   return ScaleMapping(value, 1.0f / 127.0f, 1.0f / 32767.0f,
                       1.0f / 2147483647.0f,
                       type);
 }
 
+// 按协议分辨率换算电流。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleCurrent(float value, size_t type) {
   // For now, current and temperature have identical scaling.
   return ScaleTemperature(value, type);
 }
 
+// 按协议分辨率换算电压。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleVoltage(float value, size_t type) {
   return ScaleMapping(value, 0.5f, 0.1f, 0.001f, type);
 }
 
+// 按协议分辨率换算转矩。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleTorque(float value, size_t type) {
   return ScaleMapping(value, 0.5f, 0.01f, 0.001f, type);
 }
 
+// 按协议分辨率换算时间。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScaleTime(float value, size_t type) {
   return ScaleMapping(value, 0.01f, 0.001f, 0.000001f, type);
 }
 
+// 按协议分辨率换算功率。
+// value：按协议比例编码前的物理量。
+// type：类型。
 Value ScalePower(float value, size_t type) {
   return ScaleMapping(value, 10.0f, 0.05f, 0.0001f, type);
 }
 
+// 将协议数值还原为整数。
+// value：待读取或换算的协议值。
 int8_t ReadIntMapping(Value value) {
+  // a：协议值当前采用的数值表示。
   return std::visit([](auto a) {
     return static_cast<int8_t>(a);
   }, value);
 }
 
+// 将协议数值解码为 32 位整数。
+// value：待读取或换算的协议值。
 int32_t ReadInt32Mapping(Value value) {
+  // a：协议值当前采用的数值表示。
   return std::visit([](auto a) {
     return static_cast<int32_t>(a);
   }, value);
 }
 
 struct ValueScaler {
-  float int8_scale;
-  float int16_scale;
-  float int32_scale;
+  float int8_scale;  // 使用 8 位整数编码物理量时每个最低有效位的量值。
+  float int16_scale;  // 使用 16 位整数编码物理量时每个最低有效位的量值。
+  float int32_scale;  // 使用 32 位整数编码物理量时每个最低有效位的量值。
 
+  // 按当前数据类型的比例将寄存器数值还原为浮点量。
+  // value：处理中的数值。
   float operator()(int8_t value) const {
     if (value == std::numeric_limits<int8_t>::min()) {
       return std::numeric_limits<float>::quiet_NaN();
@@ -153,6 +220,8 @@ struct ValueScaler {
     return value * int8_scale;
   }
 
+  // 按当前数据类型的比例将寄存器数值还原为浮点量。
+  // value：处理中的数值。
   float operator()(int16_t value) const {
     if (value == std::numeric_limits<int16_t>::min()) {
       return std::numeric_limits<float>::quiet_NaN();
@@ -160,6 +229,8 @@ struct ValueScaler {
     return value * int16_scale;
   }
 
+  // 按当前数据类型的比例将寄存器数值还原为浮点量。
+  // value：处理中的数值。
   float operator()(int32_t value) const {
     if (value == std::numeric_limits<int32_t>::min()) {
       return std::numeric_limits<float>::quiet_NaN();
@@ -167,11 +238,18 @@ struct ValueScaler {
     return value * int32_scale;
   }
 
+  // 按当前数据类型的比例将寄存器数值还原为浮点量。
+  // value：处理中的数值。
   float operator()(float value) const {
     return value;
   }
 };
 
+// 整数转浮点
+// value：待读取或换算的协议值。
+// int8_scale：使用 8 位整数编码物理量时每个最低有效位的量值。
+// int16_scale：使用 16 位整数编码物理量时每个最低有效位的量值。
+// int32_scale：使用 32 位整数编码物理量时每个最低有效位的量值。
 float ReadScaleMapping(Value value,
                        float int8_scale,
                        float int16_scale,
@@ -179,51 +257,72 @@ float ReadScaleMapping(Value value,
   return std::visit(ValueScaler{int8_scale, int16_scale, int32_scale}, value);
 }
 
+// 读取 PWM。
+// value：待读取或换算的协议值。
 float ReadPwm(Value value) {
   return ReadScaleMapping(value, 1.0f / 127.0f, 1.0f / 32767.0f,
                           1.0f / 2147483647.0f);
 }
 
+// 读取电压。
+// value：待读取或换算的协议值。
 float ReadVoltage(Value value) {
   return ReadScaleMapping(value, 0.5f, 0.1f, 0.001f);
 }
 
+// 读取位置。
+// value：待读取或换算的协议值。
 float ReadPosition(Value value) {
   return ReadScaleMapping(value, 0.01f, 0.0001f, 0.00001f);
 }
 
+// 读取速度。
+// value：待读取或换算的协议值。
 float ReadVelocity(Value value) {
   return ReadScaleMapping(value, 0.1f, 0.00025f, 0.00001f);
 }
 
+// 读取加速度。
+// value：待读取或换算的协议值。
 float ReadAcceleration(Value value) {
   return ReadScaleMapping(value, 0.05f, 0.001f, 0.00001f);
 }
 
+// 读取电流。
+// value：待读取或换算的协议值。
 float ReadCurrent(Value value) {
   return ReadScaleMapping(value, 1.0f, 0.1f, 0.001f);
 }
 
+// 读取转矩。
+// value：待读取或换算的协议值。
 float ReadTorque(Value value) {
   return ReadScaleMapping(value, 0.5f, 0.01f, 0.001f);
 }
 
+// 读取时间。
+// value：待读取或换算的协议值。
 float ReadTime(Value value) {
   return ReadScaleMapping(value, 0.01f, 0.001f, 0.000001f);
 }
 
+// N：编译期确定的数组元素数。
 template <typename T, size_t N>
+// 引脚转为位。
+// array：数组。
 int8_t PinsToBits(const std::array<T, N>& array) {
   static_assert(N <= 7);
-  int8_t result = 0;
+  int8_t result = 0;  // 保存本次运算的结果。
+  // 遍历 array 的元素索引。
   for (size_t i = 0; i < array.size(); i++) {
     result |= (array[i] ? 1 : 0) << i;
   }
   return result;
 }
 
+// 电机通信寄存器表
 enum class Register {
-  kMode = 0x000,
+  kMode = 0x000, // 控制模式
   kPosition = 0x001,
   kVelocity = 0x002,
   kTorque = 0x003,
@@ -368,8 +467,9 @@ enum class Register {
   kUuidMaskCapable = 0x158,
 };
 
+// 获取辅助端口 1 硬件配置。
 aux::AuxHardwareConfig GetAux1HardwareConfig() {
-  auto aux_options = aux::AuxExtraOptions();
+  auto aux_options = aux::AuxExtraOptions();  // 辅助端口选项。
 
   if (g_measured_hw_family == 0) {
     return aux::AuxHardwareConfig{
@@ -388,6 +488,7 @@ aux::AuxHardwareConfig GetAux1HardwareConfig() {
              g_measured_hw_family == 3 ||
              g_measured_hw_family == 4) {
     // Family 2/4 have no I2C pullup on AUX1.
+    // 硬件系列 2or4。
     const bool family2or4 =
         g_measured_hw_family == 2 || g_measured_hw_family == 4;
     aux_options.i2c_pullup = family2or4 ? NC : PB_8;
@@ -418,8 +519,9 @@ aux::AuxHardwareConfig GetAux1HardwareConfig() {
   }
 }
 
+// 获取辅助端口 2 硬件配置。
 aux::AuxHardwareConfig GetAux2HardwareConfig() {
-  auto aux_options = aux::AuxExtraOptions();
+  auto aux_options = aux::AuxExtraOptions();  // 辅助端口选项。
 
   if (g_measured_hw_family == 0) {
     return aux::AuxHardwareConfig{
@@ -478,6 +580,18 @@ aux::AuxHardwareConfig GetAux2HardwareConfig() {
 
 class MoteusController::Impl : public multiplex::MicroServer::Server {
  public:
+  // 初始化 Impl 实例。
+  // pool：为长生命周期对象分配存储的内存池。
+  // persistent_config：负责注册和保存持久化参数。
+  // command_manager：注册并分派诊断命令。
+  // telemetry_manager：注册可供上位机读取的遥测数据。
+  // multiplex_protocol：多路复用协议。
+  // multi_transport：多传输。
+  // clock_manager：时钟管理器。
+  // system_info：系统信息。
+  // timer：提供时基的定时器。
+  // firmware：固件。
+  // uuid：返回设备的唯一标识。
   Impl(micro::Pool* pool,
        micro::PersistentConfig* persistent_config,
        micro::CommandManager* command_manager,
@@ -491,7 +605,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
        Uuid* uuid)
       : expander_([&]() -> std::optional<Fxl6408> {
           if (g_measured_hw_family != 4) { return std::nullopt; }
-          Fxl6408::Options opts;
+          Fxl6408::Options opts;  // 选项。
           opts.sda = PA_12;
           opts.scl = PB_8;
           return Fxl6408(timer, opts);
@@ -528,7 +642,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
                         aux1_port_.config(),
                         aux2_port_.config()),
         drv8323_(pool, persistent_config, telemetry_manager, timer, []() {
-            Drv8323::Options options;
+            Drv8323::Options options;  // 初始化或执行本操作时采用的选项。
             options.mosi = g_hw_pins.drv8323_mosi;
             options.miso = g_hw_pins.drv8323_miso;
             options.sck = g_hw_pins.drv8323_sck;
@@ -538,11 +652,12 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
             options.hiz = g_hw_pins.drv8323_hiz;
             return options;
           }()),
+        // 将驱动器、ADC、两个 AUX 接口和位置系统全部交给 BldcServo
         bldc_(pool, persistent_config, telemetry_manager,
               timer, &drv8323_, &aux_adc_, &aux1_port_, &aux2_port_,
               &motor_position_,
               []() {
-            BldcServo::Options options;
+            BldcServo::Options options;  // 初始化或执行本操作时采用的选项。
             options.pwm1 = g_hw_pins.pwm1;
             options.pwm2 = g_hw_pins.pwm2;
             options.pwm3 = g_hw_pins.pwm3;
@@ -569,25 +684,41 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         multi_transport_(multi_transport) {
     // Register for notifications when the UART servers change in aux
     // ports.  aux1 takes priority over aux2 when both are available.
+    // server：服务。
     aux1_port_.SetUartServerChangedCallback([this](auto* server) {
       // server is aux1's new state (nullptr if destroyed)
+      // 有效。
       auto* const active =
           server ? server : aux2_port_.uart_micro_server();
       multi_transport_->SetActiveUartServer(active);
     });
 
+    // server：服务。
     aux2_port_.SetUartServerChangedCallback([this](auto* server) {
       // aux1 always takes priority if available
-      auto* const aux1 = aux1_port_.uart_micro_server();
-      auto* const active = aux1 ? aux1 : server;
+      auto* const aux1 = aux1_port_.uart_micro_server();  // 辅助端口 1。
+      auto* const active = aux1 ? aux1 : server;  // 有效。
       multi_transport_->SetActiveUartServer(active);
     });
   }
 
+  // 启动底层电机控制
   void Start() {
     bldc_.Start();
   }
 
+  // 不是立即执行电机控制，而是先组装命令，再由 Poll() 提交给 BldcServo
+  // CAN 接收到目标位置和速度
+  //           ↓
+  // Write() 更新 command_
+  //           ↓
+  // command_valid_ = true
+  //           ↓
+  // Poll()
+  //           ↓
+  // bldc_.Command(command_)
+  //           ↓
+  // 电机执行控制
   void Poll() {
     // Check to see if we have a command to send out.
     if (command_valid_) {
@@ -598,6 +729,8 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     aux2_port_.Poll();
   }
 
+  // AUX1 → AUX2 → DRV8323 → BldcServo → MotorPosition
+  // 执行每毫秒调度一次的维护工作。
   void PollMillisecond() {
     aux1_port_.PollMillisecond();
     aux2_port_.PollMillisecond();
@@ -606,11 +739,13 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     motor_position_.PollMillisecond();
   }
 
+  // 开始接收
   void StartFrame() override {
     command_valid_ = false;
     discard_all_ = false;
   }
 
+  // 检查是否应该接受本次数据帧
   Action CompleteFrame() override {
     if (discard_all_) {
       command_valid_ = false;
@@ -619,19 +754,22 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     return kAccept;
   }
 
+  // 上位机控制命令的核心入口
+  // reg：访问的寄存器地址或编号。
+  // value：处理中的数值。
   WriteAction Write(multiplex::MicroServer::Register reg,
                     const multiplex::MicroServer::Value& value) override
       __attribute__ ((optimize("O3"))){
     if (discard_all_) { return kDiscardRemaining; }
 
     switch (static_cast<Register>(reg)) {
-      case Register::kMode: {
-        const auto new_mode_int = ReadIntMapping(value);
+      case Register::kMode: { // 设置控制模式
+        const auto new_mode_int = ReadIntMapping(value);  // 寄存器命令中尚未转换为枚举的模式编号。
         if (new_mode_int >= static_cast<int8_t>(BldcServo::Mode::kNumModes)) {
           return kUnknownRegister;
         }
         command_valid_ = true;
-        const auto new_mode = static_cast<BldcServo::Mode>(new_mode_int);
+        const auto new_mode = static_cast<BldcServo::Mode>(new_mode_int);  // 收到的目标控制模式。
         command_ = {};
         command_.mode = new_mode;
         return kSuccess;
@@ -689,11 +827,11 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         command_.theta_rate = ReadVelocity(value) * kPi;
         return kSuccess;
       }
-      case Register::kCommandPosition: {
+      case Register::kCommandPosition: { // 写入目标位置
         command_.position = ReadPosition(value);
         return kSuccess;
       }
-      case Register::kCommandVelocity: {
+      case Register::kCommandVelocity: { // 写入目标速度
         command_.velocity = ReadVelocity(value);
         return kSuccess;
       }
@@ -723,7 +861,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         command_.fixed_voltage_override = ReadVoltage(value);
         return kSuccess;
       }
-      case Register::kCommandFeedforwardTorque:
+      case Register::kCommandFeedforwardTorque: // 写入 MIT 风格控制参数
       case Register::kStayWithinFeedforward: {
         command_.feedforward_Nm = ReadTorque(value);
         return kSuccess;
@@ -780,6 +918,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kAux1Pwm3:
       case Register::kAux1Pwm4:
       case Register::kAux1Pwm5: {
+        // 当前配置或访问的硬件引脚。
         const int pin =
             static_cast<int>(reg) - static_cast<int>(Register::kAux1Pwm1);
         aux1_port_.WritePwmOut(pin, ReadPwm(value));
@@ -791,6 +930,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kAux2Pwm3:
       case Register::kAux2Pwm4:
       case Register::kAux2Pwm5: {
+        // 当前配置或访问的硬件引脚。
         const int pin =
             static_cast<int>(reg) - static_cast<int>(Register::kAux2Pwm1);
         aux2_port_.WritePwmOut(pin, ReadPwm(value));
@@ -798,12 +938,12 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       }
 
       case Register::kSetOutputNearest: {
-        const float position = ReadPosition(value);
+        const float position = ReadPosition(value);  // 位置。
         bldc_.SetOutputPositionNearest(position);
         return kSuccess;
       }
       case Register::kSetOutputExact: {
-        const float position = ReadPosition(value);
+        const float position = ReadPosition(value);  // 位置。
         bldc_.SetOutputPosition(position);
         return kSuccess;
       }
@@ -816,18 +956,19 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         return kSuccess;
       }
 
-      case Register::kUuidMask1:
+      case Register::kUuidMask1: // 按设备身份筛选命令
       case Register::kUuidMask2:
       case Register::kUuidMask3:
       case Register::kUuidMask4: {
-        const auto uuid = uuid_->uuid();
+        const auto uuid = uuid_->uuid();  // 返回设备的唯一标识。
+        // 索引，用于选择当前元素或通道。
         const auto index =
             (static_cast<int>(reg) -
              static_cast<int>(Register::kUuidMask1)) * 4;
 
-        const auto expected = *(reinterpret_cast<const int32_t*>(&uuid[index]));
-        const auto written = ReadInt32Mapping(value);
-        if (expected != written) {
+        const auto expected = *(reinterpret_cast<const int32_t*>(&uuid[index]));  // 预期。
+        const auto written = ReadInt32Mapping(value);  // 标记已写入的值或长度。
+        if (expected != written) { // uuid不匹配上位机写入值
           discard_all_ = true;
           return kDiscardRemaining;
         }
@@ -905,14 +1046,21 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     return kUnknownRegister;
   }
 
+  // 返回编码器数值。
+  // index：索引，用于选择当前元素或通道。
   const MotorPosition::SourceStatus& encoder_value(int index) const {
     return bldc_.motor_position().sources[index];
   }
 
+  // 返回编码器配置。
+  // index：索引，用于选择当前元素或通道。
   const MotorPosition::SourceConfig& encoder_config(int index) const {
     return bldc_.motor_position_config()->sources[index];
   }
 
+  // 读取电机状态
+  // reg：访问的寄存器地址或编号。
+  // type：类型。
   multiplex::MicroServer::ReadResult Read(
       multiplex::MicroServer::Register reg,
       size_t type) const override
@@ -923,10 +1071,12 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       return static_cast<uint32_t>(1);
     }
 
+    // vi32：将输入包装为协议的 32 位带符号整数。
+    // v：v 整数值。
     auto vi32 = [](auto v) { return Value(static_cast<int32_t>(v)); };
 
     switch (static_cast<Register>(reg)) {
-      case Register::kMode: {
+      case Register::kMode: { // 读取模式
         return IntMapping(static_cast<int8_t>(bldc_.status().mode), type);
       }
       case Register::kPosition: {
@@ -1103,7 +1253,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         return ScalePosition(command_.bounds_max, type);
       }
 
-      case Register::kEncoder0Position: {
+      case Register::kEncoder0Position: { // 编码器0位置信息
         return ScalePosition(encoder_value(0).filtered_value / encoder_config(0).cpr, type);
       }
       case Register::kEncoder0Velocity: {
@@ -1121,9 +1271,10 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kEncoder2Velocity: {
         return ScaleVelocity(encoder_value(2).velocity / encoder_config(2).cpr, type);
       }
-      case Register::kEncoderValidity: {
-        const auto& status = bldc_.motor_position();
+      case Register::kEncoderValidity: { // 多编码器处理
+        const auto& status = bldc_.motor_position();  // 当前命令读取或更新的设备状态。
 
+        // 有效性。
         const int8_t validity =
             ((status.sources[0].active_theta ? 1 : 0) << 0) |
             ((status.sources[0].active_velocity ? 1 : 0) << 1) |
@@ -1150,6 +1301,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kAux1AnalogIn3:
       case Register::kAux1AnalogIn4:
       case Register::kAux1AnalogIn5: {
+        // 当前配置或访问的硬件引脚。
         const int pin =
             static_cast<int>(reg) - static_cast<int>(Register::kAux1AnalogIn1);
         return ScalePwm(bldc_.aux1().analog_inputs[pin], type);
@@ -1159,12 +1311,13 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kAux2AnalogIn3:
       case Register::kAux2AnalogIn4:
       case Register::kAux2AnalogIn5: {
+        // 当前配置或访问的硬件引脚。
         const int pin =
             static_cast<int>(reg) - static_cast<int>(Register::kAux2AnalogIn1);
         return ScalePwm(bldc_.aux2().analog_inputs[pin], type);
       }
       case Register::kMillisecondCounter: {
-        const uint32_t ms_counter = system_info_->millisecond_counter();
+        const uint32_t ms_counter = system_info_->millisecond_counter();  // 毫秒计数器。
         switch (type) {
           case 0: return static_cast<int8_t>(ms_counter % 256);
           case 1: return static_cast<int16_t>(ms_counter % 65536);
@@ -1181,7 +1334,8 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         return IntMapping(bldc_.aux1().pwm_input.period_us, type);
       }
       case Register::kAux1PwmInputDutyCycle: {
-        const auto& pwm_input = bldc_.aux1().pwm_input;
+        const auto& pwm_input = bldc_.aux1().pwm_input;  // PWM 输入。
+        // 占空比。
         const float duty = (pwm_input.period_us > 0) ?
             static_cast<float>(pwm_input.pulse_width_us) /
             static_cast<float>(pwm_input.period_us) :
@@ -1192,7 +1346,8 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         return IntMapping(bldc_.aux2().pwm_input.period_us, type);
       }
       case Register::kAux2PwmInputDutyCycle: {
-        const auto& pwm_input = bldc_.aux2().pwm_input;
+        const auto& pwm_input = bldc_.aux2().pwm_input;  // PWM 输入。
+        // 占空比。
         const float duty = (pwm_input.period_us > 0) ?
             static_cast<float>(pwm_input.pulse_width_us) /
             static_cast<float>(pwm_input.period_us) :
@@ -1205,6 +1360,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kAux1Pwm3:
       case Register::kAux1Pwm4:
       case Register::kAux1Pwm5: {
+        // 当前配置或访问的硬件引脚。
         const int pin =
             static_cast<int>(reg) - static_cast<int>(Register::kAux1Pwm1);
         return ScalePwm(bldc_.aux1().pwm[pin], type);
@@ -1215,6 +1371,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kAux2Pwm3:
       case Register::kAux2Pwm4:
       case Register::kAux2Pwm5: {
+        // 当前配置或访问的硬件引脚。
         const int pin =
             static_cast<int>(reg) - static_cast<int>(Register::kAux2Pwm1);
         return ScalePwm(bldc_.aux2().pwm[pin], type);
@@ -1240,7 +1397,8 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kSerialNumber3: {
         if (type != 2) { break; }
 
-        const auto serial_number = firmware_->serial_number();
+        const auto serial_number = firmware_->serial_number();  // 设备的出厂序列号。
+        // 索引，用于选择当前元素或通道。
         const auto index =
             static_cast<int>(reg) -
             static_cast<int>(Register::kSerialNumber1);
@@ -1252,7 +1410,8 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kUuid4: {
         if (type != 2) { break; }
 
-        const auto uuid = uuid_->uuid();
+        const auto uuid = uuid_->uuid();  // 返回设备的唯一标识。
+        // 索引，用于选择当前元素或通道。
         const auto index =
             (static_cast<int>(reg) -
              static_cast<int>(Register::kUuid1)) * 4;
@@ -1268,7 +1427,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kSetOutputExact:
       case Register::kRequireReindex:
       case Register::kRecapturePositionVelocity:
-      case Register::kUuidMask1:
+      case Register::kUuidMask1: // 按设备身份筛选命令
       case Register::kUuidMask2:
       case Register::kUuidMask3:
       case Register::kUuidMask4: {
@@ -1286,25 +1445,37 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     return static_cast<uint32_t>(1);
   }
 
-  AuxADC aux_adc_;
-  std::optional<Fxl6408> expander_;
-  AuxPort aux1_port_;
-  AuxPort aux2_port_;
-  MotorPosition motor_position_;
-  Drv8323 drv8323_;
-  BldcServo bldc_;
-  ClockManager* const clock_manager_;
-  SystemInfo* const system_info_;
-  FirmwareInfo* const firmware_;
-  Uuid* const uuid_;
+  AuxADC aux_adc_; // 辅助 ADC 管理
+  std::optional<Fxl6408> expander_; // FXL6408 GPIO 扩展器
+  AuxPort aux1_port_; // AUX1 编码器及外设接口
+  AuxPort aux2_port_;  // 辅助端口 2 端口。
+  MotorPosition motor_position_; // 多编码器位置融合管理
+  Drv8323 drv8323_; // 	栅极驱动器
+  BldcServo bldc_; // 整个 BLDC 伺服控制系统
+  ClockManager* const clock_manager_;  // 时钟管理器。
+  SystemInfo* const system_info_;  // 系统信息。
+  FirmwareInfo* const firmware_;  // 固件。
+  Uuid* const uuid_;  // 设备唯一标识的存储或管理对象。
 
-  bool command_valid_ = false;
-  bool discard_all_ = false;
-  BldcServo::CommandData command_;
+  bool command_valid_ = false;  // 指令有效。
+  bool discard_all_ = false;  // 丢弃全部。
+  BldcServo::CommandData command_;  // 保存当前命令。
 
-  MultiTransportDatagramServer* multi_transport_ = nullptr;
+  MultiTransportDatagramServer* multi_transport_ = nullptr;  // 多传输。
 };
 
+// Moteus 控制器。
+// pool：为长生命周期对象分配存储的内存池。
+// persistent_config：负责注册和保存持久化参数。
+// command_manager：注册并分派诊断命令。
+// telemetry_manager：注册可供上位机读取的遥测数据。
+// multiplex_protocol：多路复用协议。
+// multi_transport：多传输。
+// clock_manager：时钟管理器。
+// system_info：系统信息。
+// timer：提供时基的定时器。
+// firmware：固件。
+// uuid：返回设备的唯一标识。
 MoteusController::MoteusController(micro::Pool* pool,
                                    micro::PersistentConfig* persistent_config,
                                    micro::CommandManager* command_manager,
@@ -1320,24 +1491,30 @@ MoteusController::MoteusController(micro::Pool* pool,
             multiplex_protocol, multi_transport, clock_manager, system_info,
             timer, firmware, uuid) {}
 
+// 结束 MoteusController 实例的生命周期。
 MoteusController::~MoteusController() {}
 
+// 对外的控制接口
 void MoteusController::Start() {
   impl_->Start();
 }
 
+// 在主循环中推进待处理的工作。
 void MoteusController::Poll() {
   impl_->Poll();
 }
 
+// 执行每毫秒调度一次的维护工作。
 void MoteusController::PollMillisecond() {
   impl_->PollMillisecond();
 }
 
+// 无刷电机伺服。
 BldcServo* MoteusController::bldc_servo() {
   return &impl_->bldc_;
 }
 
+// 多路复用服务。
 multiplex::MicroServer::Server* MoteusController::multiplex_server() {
   return impl_.get();
 }

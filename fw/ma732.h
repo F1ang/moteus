@@ -26,24 +26,29 @@ namespace moteus {
 
 class MA732 {
  public:
-  enum Model {
+  enum Model { // 磁编码器
     kMa732,
     kMa600,
   };
 
   struct Options : public Stm32Spi::Options {
-    uint16_t filter_us = 1024;
-    uint8_t bct = 0;
-    uint8_t enable_trim = 0;
-    Model model = kMa732;
+    uint16_t filter_us = 1024; // 编码器数字滤波窗口
+    uint8_t bct = 0; // 偏置参数
+    uint8_t enable_trim = 0;  // 使能微调。
+    Model model = kMa732;  // 模型。
 
+    // 初始化 Options 实例。
+    // v：传给 SPI 接口的配置。
     Options(const Stm32Spi::Options& v) : Stm32Spi::Options(v) {}
   };
 
+  // 初始化 MA732 实例。
+  // timer：提供时基的定时器。
+  // options：初始化或执行本操作时采用的选项。
   MA732(MillisecondTimer* timer, const Options& options)
       : timer_(timer),
         spi_([&]() {
-          auto copy = options;
+          auto copy = options;  // 副本。
           copy.mode = 0;
           return copy;
         }()),
@@ -51,26 +56,33 @@ class MA732 {
     error_ = SetConfig(options);
   }
 
+  // 读取编码器绝对角度
   uint16_t Sample() MOTEUS_CCM_ATTRIBUTE {
     return spi_.write(0x0000);
   }
 
+  // 并行 SPI 采样开始
   void StartSample() MOTEUS_CCM_ATTRIBUTE {
     return spi_.start_write(0x0000);
   }
 
+  // 并行 SPI 采样完成
   uint16_t FinishSample() MOTEUS_CCM_ATTRIBUTE {
     return spi_.finish_write();
   }
 
+  // 记录本次操作的错误状态。
   bool error() const { return error_; }
 
   // Return true on success.
+  // 配置编码器
+  // options：初始化或执行本操作时采用的选项。
   bool SetConfig(const Options& options) {
     switch (model_) {
       case kMa732: {
+        // 目标滤波。
         const auto desired_filter = [&]() {
-          const auto filter_us = options.filter_us;
+          const auto filter_us = options.filter_us;  // 滤波，单位为微秒。
           if (filter_us <= 64) { return 51; }
           if (filter_us <= 128) { return 68; }
           if (filter_us <= 256) { return 102; }
@@ -87,8 +99,9 @@ class MA732 {
         break;
       }
       case kMa600: {
+        // 目标滤波。
         const auto desired_filter = [&]() {
-          const auto filter_us = options.filter_us;
+          const auto filter_us = options.filter_us;  // 滤波，单位为微秒。
           if (filter_us == 0) { return 0; }
           if (filter_us <= 40) { return 5; }
           if (filter_us <= 80) { return 6; }
@@ -117,6 +130,10 @@ class MA732 {
   }
 
  private:
+  // 寄存器读写与校验
+  // reg：访问的寄存器地址或编号。
+  // desired：希望写入寄存器的配置值。
+  // mask：掩码。
   bool SetRegister(uint8_t reg, uint8_t desired, uint8_t mask) {
     switch (model_) {
       case kMa732: {
@@ -124,7 +141,7 @@ class MA732 {
 
         timer_->wait_us(2);
 
-        const auto current_value = spi_.write(0x0000) >> 8;
+        const auto current_value = spi_.write(0x0000) >> 8;  // 当前数值。
 
         timer_->wait_us(2);
 
@@ -139,30 +156,30 @@ class MA732 {
         // all that often.
         timer_->wait_ms(20);
 
-        const auto final_value = (spi_.write(0x0000) >> 8);
+        const auto final_value = (spi_.write(0x0000) >> 8);  // 最终数值。
         return (final_value & mask) != (desired & mask);
       }
       case kMa600: {
-        const uint16_t read_reg_cmd = (0xd2 << 8) | reg;
+        const uint16_t read_reg_cmd = (0xd2 << 8) | reg;  // 读取编码器寄存器使用的命令字。
         spi_.write(read_reg_cmd);
 
         timer_->wait_us(2);
 
-        const auto raw_value = spi_.write(0x0000);
+        const auto raw_value = spi_.write(0x0000);  // 原始数值。
 
-        const auto current_value = raw_value & 0xff;
+        const auto current_value = raw_value & 0xff;  // 当前数值。
         timer_->wait_us(2);
 
         if ((current_value & mask) == (desired & mask)) { return false; }
 
         spi_.write(0xea54);
         timer_->wait_us(2);
-        const uint16_t write_reg_cmd = (reg << 8) | desired;
+        const uint16_t write_reg_cmd = (reg << 8) | desired;  // 写入编码器寄存器使用的命令字。
         spi_.write(write_reg_cmd);
         timer_->wait_us(2);
-        const auto raw_final = spi_.write(0x0000);
+        const auto raw_final = spi_.write(0x0000);  // 原始最终。
         timer_->wait_us(2);
-        const auto final_value = raw_final & 0xff;
+        const auto final_value = raw_final & 0xff;  // 最终数值。
 
         return (final_value & mask) != (desired & mask);
       }
@@ -170,10 +187,10 @@ class MA732 {
     return true;
   }
 
-  MillisecondTimer* const timer_;
-  Stm32Spi spi_;
-  Model model_ = kMa732;
-  bool error_ = false;
+  MillisecondTimer* const timer_;  // 提供计时服务的定时器。
+  Stm32Spi spi_;  // SPI 接口或其配置。
+  Model model_ = kMa732;  // 模型。
+  bool error_ = false;  // 记录本次操作的错误状态。
 };
 
 }

@@ -28,47 +28,61 @@ namespace moteus {
 
 class ClockManager {
  public:
-  static constexpr int kMaxExtraTrim = 8;
+  static constexpr int kMaxExtraTrim = 8; // 校准范围
 
+  // 初始化振荡器微调参数和时钟配置管理。
+  // timer：提供时基的定时器。
+  // persistent_config：负责注册和保存持久化参数。
+  // command_manager：注册并分派诊断命令。
   ClockManager(MillisecondTimer* timer,
                mjlib::micro::PersistentConfig& persistent_config,
                mjlib::micro::CommandManager& command_manager)
       : timer_(timer) {
     persistent_config.Register("clock", &clock_, [this]() {
         this->UpdateConfig();
-      });
+      }); // 立即函数，回调修改RCC配置
+    // command：指令。
+    // response：响应。
     command_manager.Register("clock", [this](auto&& command, auto&& response) {
         this->Command(command, response);
       });
   }
 
+  // 修改RCC配置
   void UpdateConfig() {
+    // 微调。
     const int32_t trim =
         std::max<int32_t>(
             0, std::min<int32_t>(127, clock_.hsitrim + extra_trim_));
     RCC->ICSCR = (RCC->ICSCR & ~0xff000000) | (trim << 24);
   }
 
+  // 设置额外的时钟校准值
+  // extra_trim：额外微调。
   void SetTrim(int extra_trim) {
     extra_trim_ = std::max(-kMaxExtraTrim, std::min(kMaxExtraTrim, extra_trim));
     UpdateConfig();
   }
 
+  // 获取当前的额外时钟校准值
   int trim() const {
     return extra_trim_;
   }
 
+  // 处理时钟相关的命令
+  // command：指令。
+  // response：响应。
   void Command(const std::string_view& command,
                const mjlib::micro::CommandManager::Response& response) {
-    mjlib::base::Tokenizer tokenizer(command, " ");
-    const auto cmd_text = tokenizer.next();
+    mjlib::base::Tokenizer tokenizer(command, " ");  // 命令分词器。
+    const auto cmd_text = tokenizer.next();  // 指令文本。
 
     if (cmd_text == "us") {
       snprintf(output_, sizeof(output_), "%" PRIu32 "\r\n",
                static_cast<uint32_t>(timer_->read_us()));
       WriteMessage(output_, response);
     } else if (cmd_text == "trim") {
-      const auto value_str = tokenizer.next();
+      const auto value_str = tokenizer.next();  // 数值字符串。
 
       if (value_str == "") {
         snprintf(output_, sizeof(output_), "%d\r\n", extra_trim_);
@@ -82,6 +96,9 @@ class ClockManager {
     }
   }
 
+  // 向响应流写入消息
+  // message：消息。
+  // response：响应。
   void WriteMessage(const std::string_view& message,
                     const mjlib::micro::CommandManager::Response& response) {
     mjlib::micro::AsyncWrite(*response.stream, message, response.callback);
@@ -89,18 +106,19 @@ class ClockManager {
 
  private:
   struct Config {
-    int32_t hsitrim = 64;
+    int32_t hsitrim = 64;  // 内部高速振荡器的微调设置。
 
     template <typename Archive>
+    // 通过归档器 a 逐项访问可序列化的字段。
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(hsitrim));
     }
   };
 
-  MillisecondTimer* const timer_;
-  Config clock_;
-  char output_[16] = {};
-  int extra_trim_ = 0;
+  MillisecondTimer* const timer_;  // 提供计时服务的定时器。
+  Config clock_;  // 时钟。
+  char output_[16] = {};  // 输出。
+  int extra_trim_ = 0;  // 额外微调。
 };
 
 }

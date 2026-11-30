@@ -21,29 +21,36 @@
 
 namespace moteus {
 
-constexpr float k2Pi = 6.283185307179586f;
-constexpr float kPi = 3.141592653589793f;
-constexpr float kSqrt3_4 = 0.86602540378f;
-constexpr float kSqrt6 = 2.449489742783178f;
-constexpr float kSqrt3 = 1.7320508075688772f;
-constexpr float kSqrt2 = 1.4142135623730951f;
+constexpr float k2Pi = 6.283185307179586f;  // 一整圈对应的弧度数。
+constexpr float kPi = 3.141592653589793f;  // 圆周率。
+constexpr float kSqrt3_4 = 0.86602540378f;  // 平方根 34。
+constexpr float kSqrt6 = 2.449489742783178f;  // 平方根 6。
+constexpr float kSqrt3 = 1.7320508075688772f;  // 平方根 3。
+constexpr float kSqrt2 = 1.4142135623730951f;  // 平方根 2。
+// Svpwm 比值。
 constexpr float kSvpwmRatio = 1.1547f;  // 2/sqrt(3)
 
+// 将角度折返到从零开始的一个周期内。
 float WrapZeroToTwoPi(float) __attribute__((always_inline));
 
+// 角度限制到 0～2π
+// x：数学运算的输入值。
 inline float WrapZeroToTwoPi(float x) {
   // We would use fmodf, but we're trying to be fast here and don't
   // care too much about accuracy.
 
   // const float mod = ::fmodf(x, k2Pi);
 
-  const int32_t divisor = static_cast<int>(x / k2Pi);
-  const float mod = x - divisor * k2Pi;
+  const int32_t divisor = static_cast<int>(x / k2Pi);  // 分频因子。
+  const float mod = x - divisor * k2Pi;  // 取模。
   return (mod >= 0.0f) ? mod : (mod + k2Pi);
 }
 
+// 将角度折返到以零为中心的一个周期内。
 float WrapNegPiToPi(float) __attribute__((always_inline));
 
+// 角度限制到 -π～π
+// x：数学运算的输入值。
 inline float WrapNegPiToPi(float x) {
   // Short-circuit the common case where x is already in range so
   // we don't introduce ULP-level noise via WrapZeroToTwoPi's
@@ -54,18 +61,21 @@ inline float WrapNegPiToPi(float x) {
   // Wrapping first (rather than adding pi first) avoids the
   // precision loss that would come from k2Pi not being exactly
   // 2 * kPi in float.
-  const float wrapped = WrapZeroToTwoPi(x);
+  const float wrapped = WrapZeroToTwoPi(x);  // 折返后。
   return (wrapped > kPi) ? (wrapped - k2Pi) : wrapped;
 }
 
+// 将弧度角换算为供三角函数使用的 Q31 定点角度。
 int32_t RadiansToQ31(float) __attribute__((always_inline));
 
+// 将弧度角换算为供三角函数使用的 Q31 定点角度。
+// x：数学运算的输入值。
 inline int32_t RadiansToQ31(float x) {
   // First we scale, then wrap, and finally convert out.
-  const float scaled = x / k2Pi;
+  const float scaled = x / k2Pi;  // 缩放后。
   // Now we wrap to be from 0 to 1.
-  const int32_t i = static_cast<int>(scaled);
-  float mod = scaled - i;
+  const int32_t i = static_cast<int>(scaled);  // 当前遍历位置的索引。
+  float mod = scaled - i;  // 取模。
   if (mod < 0) { mod += 1.0f; }
 
   return static_cast<int32_t>(((mod > 0.5f) ? (mod - 1.0f) : mod) * 4294967296.0f);
@@ -73,19 +83,25 @@ inline int32_t RadiansToQ31(float x) {
 
 namespace detail {
 union float_long {
-  float f;
-  long l;
+  float f;  // 浮点形式的数值。
+  long l;  // 同一存储中的整数位表示。
 };
 }
 
 // We re-implement frexpf so that it can get stuck into the CCM RAM.
 // Otherwise it calls out to the libc one, which will be much slower
 // since it is in normal flash.
+// 将浮点数拆分为尾数和二进制指数。
+// x：数学运算的输入值。
+// pw2：用于返回二进制指数。
 float my_frexpf(float x, int* pw2) __attribute((always_inline));
 
+// 将浮点数拆分为尾数和二进制指数。
+// x：数学运算的输入值。
+// pw2：用于返回二进制指数。
 inline float my_frexpf(float x, int *pw2) {
-  detail::float_long fl;
-  long int i;
+  detail::float_long fl;  // 共享存储的浮点值及其整数位表示。
+  long int i;  // 当前遍历位置的索引。
 
   fl.f = x;
   i = (fl.l >> 23) & 0x000000ff;
@@ -96,12 +112,18 @@ inline float my_frexpf(float x, int *pw2) {
   return fl.f;
 }
 
+// 用多项式近似计算以 2 为底的对数。
+// X：需要计算以 2 为底对数的输入值。
 float log2f_approx(float X) __attribute__((always_inline));
 
+// 用多项式近似计算以 2 为底的对数。
+// X：需要计算以 2 为底对数的输入值。
 inline float log2f_approx(float X) {
   // From: http://openaudio.blogspot.com/2017/02/faster-log10-and-pow.html
+  // Y：多项式近似的中间结果。
+  // F：拆分浮点数得到的尾数。
   float Y, F;
-  int E;
+  int E;  // 拆分浮点数得到的二进制指数。
   F = my_frexpf(fabsf(X), &E);
   Y = 1.23149591368684f;
   Y *= F;
@@ -114,19 +136,24 @@ inline float log2f_approx(float X) {
   return X == 1.0f ? 0.0f : Y;
 }
 
+// 分别计算整数和小数指数的贡献，近似得到 2 的给定次幂。
+// x：数学运算的输入值。
 float pow2f_approx(float x) __attribute__((always_inline));
 
+// 分别计算整数和小数指数的贡献，近似得到 2 的给定次幂。
+// x：数学运算的输入值。
 inline float pow2f_approx(float x) {
   // From: https://gist.github.com/petrsm/079de9396d63e00d5994a7cc936ae9c7
 
-  const float pi = static_cast<int>(x);
-  const float pf = x - pi;
+  const float pi = static_cast<int>(x);  // 指数的整数部分。
+  const float pf = x - pi;  // 指数的小数部分。
   // __builtin_bit_cast lets the compiler use a single VMOV between
   // integer and float registers instead of a memory round-trip
   // through volatile.
+  // 幂 2i。
   const float pow2i = __builtin_bit_cast(float,
       static_cast<unsigned int>((1 << 23) * (static_cast<int>(x) + 127)));
-  float pow2f = 7.9204240219773237e-2f;
+  float pow2f = 7.9204240219773237e-2f;  // 幂 2f。
 
   pow2f = pow2f * pf + 2.2433836478672357e-1f;
   pow2f = pow2f * pf + 6.9645739499350319e-1f;
@@ -135,17 +162,22 @@ inline float pow2f_approx(float x) {
   return pow2i * pow2f;
 }
 
+// 近似计算二维向量的极角，并按所在象限修正结果。
+// y：用于确定向量方向的纵坐标。
+// x：数学运算的输入值。
 inline float FastAtan2(float y, float x) {
   // Based on https://math.stackexchange.com/a/1105038/81278
 
   // a := min (|x|, |y|) / max (|x|, |y|)
-  const float abs_y = std::abs(y);
-  const float abs_x = std::abs(x);
+  const float abs_y = std::abs(y);  // y 的绝对值。
+  const float abs_x = std::abs(x);  // x 的绝对值。
   // inject FLT_MIN in denominator to avoid division by zero
+  // 较短坐标分量与较长分量之比。
   const float a = std::min(abs_x, abs_y) / (std::max(abs_x, abs_y) + std::numeric_limits<float>::min());
   // s := a * a
-  const float s = a * a;
+  const float s = a * a;  // 分量比的平方，用于反正切多项式。
   // r := ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a
+  // 修正象限前后的近似角度。
   float r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * a + a;
   // if |y| > |x| then r := 1.57079637 - r
   if (abs_y > abs_x) {

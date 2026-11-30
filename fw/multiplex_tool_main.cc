@@ -16,7 +16,10 @@
 
 #include "mjlib/multiplex/multiplex_tool.h"
 
+// 创建 Boost.Asio 异步事件循环 -> mjlib::multiplex::multiplex_main()
+// argc：命令行参数数量。
+// argv：命令行参数列表。
 int main(int argc, char** argv) {
-  boost::asio::io_context context;
+  boost::asio::io_context context;  // 上下文。
   return mjlib::multiplex::multiplex_main(context, argc, argv);
 }

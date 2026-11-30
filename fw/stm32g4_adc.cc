@@ -16,6 +16,12 @@
 
 namespace moteus {
 
+// 完成 ADC 的使能流程。
+// timer：提供时基的定时器。
+// adc：ADC 外设或通道。
+// prescaler：时钟预分频设置。
+// offset：偏移量。
+// trigger_mode：触发模式。
 void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int offset,
                AdcTriggerMode trigger_mode) {
   // 20.4.6: ADC Deep power-down mode startup procedure
@@ -45,7 +51,8 @@ void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int off
   // a value that modulo the prescaler equals zero exactly.  We first
   // calculate this, then jump through a bunch of hoops to reliably
   // get the STM32G4 to have a cycle accurate time.
-  const uint32_t initial_cyccnt = DWT->CYCCNT;
+  const uint32_t initial_cyccnt = DWT->CYCCNT;  // 初始 cyccnt。
+  // 目标 cyccnt。
   const uint32_t desired_cyccnt =
       static_cast<uint32_t>(initial_cyccnt / prescaler) * prescaler +
       prescaler * 64 + offset;
@@ -57,10 +64,10 @@ void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int off
   FLASH->ACR &= ~(FLASH_ACR_ICRST | FLASH_ACR_DCRST);
   FLASH->ACR |= (FLASH_ACR_ICEN | FLASH_ACR_DCEN);
 
-  uint8_t buf[16];
-  uint32_t tmp;
-  uint32_t loop_count;
-  uint32_t remainder;
+  uint8_t buf[16];  // 缓冲区。
+  uint32_t tmp;  // 临时值。
+  uint32_t loop_count;  // 循环计数。
+  uint32_t remainder;  // 余数。
   asm volatile (
       // Align ourselves to improve robustness.
       ".balign 4;"
@@ -159,6 +166,8 @@ void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int off
 // how long it takes in a cycle accurate way without changing its
 // layout, which can often have large knock-on effects in other
 // locations.
+// 按处理器周期计数实现延时。
+// counts：计数。
 void CycleAccurateDelay(int counts) {
   // Clear the instruction and data cache, to help get the same
   // results every time.
@@ -167,8 +176,8 @@ void CycleAccurateDelay(int counts) {
   FLASH->ACR &= ~(FLASH_ACR_ICRST | FLASH_ACR_DCRST);
   FLASH->ACR |= (FLASH_ACR_ICEN | FLASH_ACR_DCEN);
 
-  uint32_t loop_count;
-  uint32_t remainder;
+  uint32_t loop_count;  // 循环计数。
+  uint32_t remainder;  // 余数。
   asm volatile (
       // Align ourselves to improve robustness.
       ".balign 4;"

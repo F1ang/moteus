@@ -38,14 +38,21 @@ namespace moteus {
 /// A simple first-order exponential low-pass filter.
 class ExponentialFilter {
  public:
+  // 初始化 ExponentialFilter 实例。
   ExponentialFilter() {}
 
   /// cutoff_hz - The rough bandwidth of the filter.  The actually 3dB
   ///   cutoff frequency will be cutoff_hz / (2*pi).
+  // 一阶指数低通滤波
+  // rate_hz：更新频率，单位为赫兹。
+  // cutoff_hz：滤波系数所用的频率参数，实际截止频率约为其除以 2π。
   ExponentialFilter(float rate_hz, float cutoff_hz)
       : alpha_(cutoff_hz / rate_hz),
         one_minus_alpha_(1.0f - alpha_) {}
 
+  // 用输入样本更新滤波输出，首次有效采样直接初始化输出。
+  // input：输入。
+  // filtered：保存滤波结果，下一次采样时用作上一周期的输出。
   void operator()(float input, float* filtered) {
     if (!std::isfinite(*filtered)) {
       *filtered = input;
@@ -55,22 +62,42 @@ class ExponentialFilter {
   }
 
  private:
-  float alpha_ = 1.0f;
-  float one_minus_alpha_ = 0.0f;
+  float alpha_ = 1.0f;  // 低通滤波器中新采样的权重。
+  float one_minus_alpha_ = 0.0f;  // 低通滤波器中上一输出的权重。
 };
 
+// 将输入钳位到给定范围。
+// a：待限制到上下界之间的输入值。
+// min：允许范围的下界。
+// max：允许范围的上界。
 inline float Limit(float a, float min, float max) MOTEUS_CCM_ATTRIBUTE;
 
+// 将输入钳位到给定范围。
+// a：待限制到上下界之间的输入值。
+// min：允许范围的下界。
+// max：允许范围的上界。
 inline float Limit(float a, float min, float max) {
   if (a < min) { return min; }
   if (a > max) { return max; }
   return a;
 }
 
+// 返回限幅结果及对应的限制原因。
+// a：待限制到上下界之间的输入值。
+// min：允许范围的下界。
+// max：允许范围的上界。
+// code_limit：触发限幅时使用的原因码。
+// code_nolimit：输入在允许范围内时保留的原因码。
 inline std::pair<float, errc> LimitCode(
     float a, float min, float max,
     errc code_limit, errc code_nolimit) MOTEUS_CCM_ATTRIBUTE;
 
+// 返回限幅结果及对应的限制原因。
+// a：待限制到上下界之间的输入值。
+// min：允许范围的下界。
+// max：允许范围的上界。
+// code_limit：触发限幅时使用的原因码。
+// code_nolimit：输入在允许范围内时保留的原因码。
 inline std::pair<float, errc> LimitCode(
     float a, float min, float max,
     errc code_limit, errc code_nolimit) {
@@ -79,25 +106,49 @@ inline std::pair<float, errc> LimitCode(
   return {a, code_nolimit};
 }
 
+// 将开区间内的值置零，用作死区处理。
+// value：处理中的数值。
+// lower：允许区间的下界。
+// upper：允许区间的上界。
 inline float Threshold(float value, float lower, float upper) MOTEUS_CCM_ATTRIBUTE;
 
+// 将开区间内的值置零，用作死区处理。
+// value：处理中的数值。
+// lower：允许区间的下界。
+// upper：允许区间的上界。
 inline float Threshold(float value, float lower, float upper) {
   if (value > lower && value < upper) { return 0.0f; }
   return value;
 }
 
+// 根据两端点进行线性插值。
+// x：需要插值的横坐标。
+// xl：插值区间左端点的横坐标。
+// xh：插值区间右端点的横坐标。
+// vl：左端点对应的输出值。
+// vh：右端点对应的输出值。
 inline float Interpolate(float x, float xl, float xh,
                          float vl, float vh) MOTEUS_CCM_ATTRIBUTE;
 
+// 根据两端点进行线性插值。
+// x：需要插值的横坐标。
+// xl：插值区间左端点的横坐标。
+// xh：插值区间右端点的横坐标。
+// vl：左端点对应的输出值。
+// vh：右端点对应的输出值。
 inline float Interpolate(float x, float xl, float xh,
                          float vl, float vh) {
   return (x - xl) / (xh - xl) * (vh - vl) + vl;
 }
 
 template <typename Array>
+// 查找能容纳目标值的第一个配置档位，超出范围时采用最后一档。
+// array：数组。
+// value：处理中的数值。
 int MapConfig(const Array& array, int value) {
   static_assert(sizeof(array) > 0);
-  int result = 0;
+  int result = 0;  // 保存本次运算的结果。
+  // 条目。
   for (const auto& item : array) {
     if (value <= item) { return result; }
     result++;
@@ -118,38 +169,44 @@ int MapConfig(const Array& array, int value) {
 //
 // The actual sample time used by RateConfig is the max of this
 // and the gate driver's CSA settling time.
-constexpr float kIsrSampleTime = 0.60e-6f;
+constexpr float kIsrSampleTime = 0.60e-6f;  // 中断采样时间。
 
 // When commutation is not performed from an encoder ("synthetic
 // theta", i.e. fixed_voltage_mode or the fixed voltage/current
 // overrides, as well as the kVoltageFoc theta_rate), the achievable
 // electrical frequency is artificially limited to this value.
-constexpr float kMaxSyntheticThetaElectricalHz = 299.0f;
+constexpr float kMaxSyntheticThetaElectricalHz = 299.0f;  // 合成电角度允许的最高电频率，单位为赫兹。
 
 // The same limit expressed as the maximum permissible kVoltageFoc
 // theta_rate, which is in electrical radians per second.
+// 最大电压 Foc 电角度速率。
 constexpr float kMaxVoltageFocThetaRate =
     kMaxSyntheticThetaElectricalHz * k2Pi;
 
 // All of these constants depend upon the pwm rate.
-struct RateConfig {
-  int int_rate_hz = 0;
-  int interrupt_divisor = 0;
-  uint32_t interrupt_mask = 0;
-  int pwm_rate_hz = 0;
-  float min_pwm = 0.0f;
-  float max_pwm = 0.0f;
-  float max_voltage_ratio = 0.0f;
-  float rate_hz = 0.0f;
-  float period_s = 0.0f;
-  int16_t max_position_delta = 0;
+struct RateConfig { // 电机控制的运行频率(确定 PWM 频率、中断频率、ADC 采样窗口)
+  int int_rate_hz = 0;  // 整数速率，单位为赫兹。
+  int interrupt_divisor = 0;  // 中断分频因子。
+  uint32_t interrupt_mask = 0;  // 中断掩码。
+  int pwm_rate_hz = 0;  // PWM 的开关频率，单位为赫兹。
+  float min_pwm = 0.0f;  // 控制器允许的最小 PWM 占空比。
+  float max_pwm = 0.0f;  // 控制器允许的最大 PWM 占空比。
+  float max_voltage_ratio = 0.0f;  // 电压比值上限。
+  float rate_hz = 0.0f;  // 更新频率，单位为赫兹。
+  float period_s = 0.0f;  // 本次更新对应的周期，单位为秒。
+  int16_t max_position_delta = 0;  // 位置差值上限。
 
+  // 初始化 RateConfig 实例。
   RateConfig() {}
 
   // current_sample_time is the per-cycle low-side conduction
   // window the ADC needs before sampling the shunt amp.
+  // 初始化 RateConfig 实例。
+  // pwm_rate_hz_in：请求的 PWM 开关频率，单位为赫兹。
+  // board_min_pwm_rate_hz：电路板最小 PWM 速率，单位为赫兹。
+  // current_sample_time：电流采样时间。
   RateConfig(int pwm_rate_hz_in, int board_min_pwm_rate_hz,
-             float current_sample_time) {
+             float current_sample_time) { // 范围是15～60kHz
     // Limit our PWM rate to even frequencies between 15kHz and 60kHz.
     pwm_rate_hz =
         ((std::max(board_min_pwm_rate_hz,
@@ -168,6 +225,7 @@ struct RateConfig {
     // higher than that, then set up the interrupt at half rate.
     int_rate_hz = pwm_rate_hz / interrupt_divisor;
 
+    // ADC 采样窗口
     min_pwm = current_sample_time / (0.5f / static_cast<float>(pwm_rate_hz));
     max_pwm = 1.0f - min_pwm;
     max_voltage_ratio = ((max_pwm - 0.5f) * 2.0f);
@@ -185,8 +243,8 @@ struct RateConfig {
   }
 };
 
-constexpr float kDefaultTorqueConstant = 0.1f;
-constexpr float kMaxUnconfiguredCurrent = 5.0f;
+constexpr float kDefaultTorqueConstant = 0.1f;  // 默认转矩常数。
+constexpr float kMaxUnconfiguredCurrent = 5.0f;  // 电机参数未配置时允许的电流幅值上限。
 
 /// Template class that encapsulates the BldcServo control logic,
 /// parameterized on an Impl type that provides both hardware-touching
@@ -196,8 +254,8 @@ constexpr float kMaxUnconfiguredCurrent = 5.0f;
 ///
 /// The Impl must provide a long list of things which it isn't
 /// important to enumerate aside from that it must compile.
-template <typename Impl>
-class BldcServoControl {
+template <typename Impl> // 硬件操作实现
+class BldcServoControl { // 通用的电机控制逻辑
  public:
   using Control = BldcServoControl_Control;
   using CommandData = BldcServoCommandData;
@@ -206,25 +264,26 @@ class BldcServoControl {
   // Impl's config-update path.  Lives in the base because only
   // BldcServoControl reads it; derived Impls (production and test
   // fixtures) just write it during initialization / config changes.
-  float torque_constant_ = 0.0f;
-  float flux_brake_min_voltage_ = 0.0f;
-  float derate_temperature_ = 0.0f;
-  float motor_derate_temperature_ = 0.0f;
+  float torque_constant_ = 0.0f;  // 从电流换算为电机转矩的转矩常数。
+  float flux_brake_min_voltage_ = 0.0f;  // 启用磁通制动的母线电压阈值。
+  float derate_temperature_ = 0.0f;  // 降额温度。
+  float motor_derate_temperature_ = 0.0f;  // 电机降额温度。
 
   // How far the FETs are through their derating band (0 at the
   // start of derating, 1 at the fault temperature), and the limit
   // and fault codes to report for it.  Written at 1kHz by
   // UpdateFetDerate() so that the control loop only reads a fraction
   // and a code.  The fraction is never negative, but may be NaN.
-  float fet_derate_fraction_ = 0.0f;
-  errc fet_derate_limit_ = errc::kLimitFetTemperature;
-  errc fet_derate_fault_ = errc::kOverTemperature;
+  float fet_derate_fraction_ = 0.0f;  // MOS 管降额比例。
+  errc fet_derate_limit_ = errc::kLimitFetTemperature;  // MOS 管降额限值。
+  errc fet_derate_fault_ = errc::kOverTemperature;  // MOS 管降额故障。
 
   // ISR epoch counter — set by the Impl (or tests) and compared
   // against position_.epoch inside the control loop to detect new
   // position data.
-  uint8_t isr_motor_position_epoch_ = 0;
+  uint8_t isr_motor_position_epoch_ = 0;  // 中断电机位置更新代次。
 
+  // 初始化 BldcServoControl 实例。
   BldcServoControl() {}
 
   /// Select what the FET derating and over-temperature fault are
@@ -239,11 +298,15 @@ class BldcServoControl {
   /// source's codes for one cycle.  If the fault trips in that cycle,
   /// the other code is latched; either one reports a FET over
   /// temperature.
+  //  MOSFET 温度降额
+  // thermistor_C：热敏电阻，单位为摄氏度。
+  // junction_fraction：结温比例。
   void UpdateFetDerate(float thermistor_C, float junction_fraction) {
-    const float margin = self().config_.temperature_margin;
+    const float margin = self().config_.temperature_margin;  // 裕量。
+    // 电路板比例。
     const float board_fraction = FetThermalModel::DerateFraction(
         thermistor_C, derate_temperature_ + margin, margin);
-    float fraction = board_fraction;
+    float fraction = board_fraction;  // 比例。
     if (junction_fraction > board_fraction) {
       fraction = junction_fraction;
       fet_derate_limit_ = errc::kLimitFetJunctionTemperature;
@@ -268,7 +331,8 @@ class BldcServoControl {
   /// Process a command, applying defaults and transforming positions.
   /// This mirrors the logic in BldcServo::Impl::Command but without
   /// double-buffering.  Returns an error code if the command is invalid.
-  errc PrepareCommand(CommandData* data) {
+  // data：供当前操作读取或更新的数据。
+  errc PrepareCommand(CommandData* data) { // 处理上位机控制指令
     if (data->mode == kFault ||
         data->mode == kEnabling ||
         data->mode == kCalibrating ||
@@ -313,7 +377,7 @@ class BldcServoControl {
 
     // Transform any position and stop_position command into the
     // relative raw space.
-    const auto delta = static_cast<int64_t>(self().absolute_relative_delta()) << 32ll;
+    const auto delta = static_cast<int64_t>(self().absolute_relative_delta()) << 32ll;  // 差值。
     if (!std::isnan(data->position)) {
       data->position_relative_raw =
           MotorPosition::WrappingSub(
@@ -368,11 +432,15 @@ class BldcServoControl {
     return errc::kSuccess;
   }
 
+  // 检查转矩常数已配置。
   bool is_torque_constant_configured() const MOTEUS_CCM_ATTRIBUTE {
     return self().motor_.Kv != 0.0f;
   }
 
+  // 根据当前运行条件更新用于控制计算的电感。
+  // i_d_A：d 轴电流，单位为安培。
   void UpdateEffectiveInductance(float i_d_A) MOTEUS_CCM_ATTRIBUTE {
+    // 有效 L。
     const float effective_L =
         self().motor_.inductance_d_H +
         self().motor_.inductance_d_scale * std::min(i_d_A, 0.0f);
@@ -386,7 +454,9 @@ class BldcServoControl {
         0.0f;
   }
 
+  // 根据电机参数重新计算弱磁控制所需的特征电流。
   void UpdateFieldWeakeningIdChar() {
+    // 最大电流工作点的等效电感。
     const float L_at_max =
         self().motor_.inductance_d_H +
         self().motor_.inductance_d_scale * (-fw_max_current_A_);
@@ -395,13 +465,13 @@ class BldcServoControl {
         lambda_m_ / L_at_max : 0.0f;
   }
 
-  void UpdateDerivedMotorConstants() {
+  void UpdateDerivedMotorConstants() { // 计算 Kv、磁链、电阻、电感、PI 参数
     // 1 / sqrt(3) = 0.57735
     v_per_hz_ = self().motor_.Kv == 0.0f ?
         0.0f : 0.57735f * 60.0f / self().motor_.Kv;
     // See also: mpat Motor.getLambdaM()
     lambda_m_ = (v_per_hz_ > 0.0f && self().motor_.poles > 0) ?
-        v_per_hz_ / (kPi * self().motor_.poles) : 0.0f;
+        v_per_hz_ / (kPi * self().motor_.poles) : 0.0f; // 永磁磁链
 
     // Precomputed constants for the FW base velocity quadratic.  See
     // ISR_CalculateDerivedQuantities.
@@ -429,15 +499,15 @@ class BldcServoControl {
     half_over_R_ = (self().motor_.resistance_ohm > 0.0f) ?
         (0.5f / self().motor_.resistance_ohm) : 0.0f;
     {
-      constexpr float kBoardVoltageMargin = 6.0f;
+      constexpr float kBoardVoltageMargin = 6.0f;  // 电路板电压裕量。
       board_max_velocity_factor_ = (v_per_hz_ > 0.0f) ?
           (0.5f * (self().config_.max_voltage - kBoardVoltageMargin) /
            v_per_hz_) : 0.0f;
     }
     {
-      const auto* pos_config = self().motor_position_config();
-      const auto cs = pos_config->commutation_source;
-      const float cpr = static_cast<float>(pos_config->sources[cs].cpr);
+      const auto* pos_config = self().motor_position_config();  // 位置配置。
+      const auto cs = pos_config->commutation_source;  // 用于换相的编码器源索引。
+      const float cpr = static_cast<float>(pos_config->sources[cs].cpr);  // 编码器每圈的计数。
       commutation_inv_cpr_ = (cpr > 0.0f) ? (1.0f / cpr) : 0.0f;
     }
 
@@ -468,14 +538,19 @@ class BldcServoControl {
     UpdateEffectiveInductance(0.0f);
   }
 
+  // 使用电机的转矩模型将电流换算为转矩。
+  // current：电流。
   float current_to_torque(float current) const MOTEUS_CCM_ATTRIBUTE {
     return torque_model_.current_to_torque(current);
   }
 
+  // 由期望转矩反算电流，包含超过线性区后的补偿。
+  // torque：转矩。
   float torque_to_current(float torque) const MOTEUS_CCM_ATTRIBUTE {
     return torque_model_.torque_to_current(torque);
   }
 
+  // 返回电流控制。
   bool current_control() const MOTEUS_CCM_ATTRIBUTE {
     switch (self().status_.mode) {
       case kNumModes:
@@ -504,6 +579,7 @@ class BldcServoControl {
     return false;
   }
 
+  // 返回转矩导通。
   bool torque_on() const MOTEUS_CCM_ATTRIBUTE {
     switch (self().status_.mode) {
       case kNumModes:
@@ -531,6 +607,7 @@ class BldcServoControl {
     return false;
   }
 
+  // 在中断中判断位置是否已经越过配置的边界。
   bool ISR_IsOutsideLimits() const MOTEUS_CCM_ATTRIBUTE {
     return ((!std::isnan(self().position_config_.position_min) &&
              self().position_.position < self().position_config_.position_min) ||
@@ -538,6 +615,7 @@ class BldcServoControl {
              self().position_.position > self().position_config_.position_max));
   }
 
+  // 在中断中检查当前命令使用的限制范围是否有效。
   bool ISR_InvalidLimits() const MOTEUS_CCM_ATTRIBUTE {
     return ((!std::isnan(self().position_config_.position_min) && (
                  std::abs(self().position_config_.position_min) > 32768.0f)) ||
@@ -545,6 +623,8 @@ class BldcServoControl {
                 std::abs(self().position_config_.position_max) > 32768.0f)));
   }
 
+  // 将占空比限制在当前 PWM 定时配置允许的范围内。
+  // in：输入。
   float LimitPwm(float in) const MOTEUS_CCM_ATTRIBUTE {
     return Limit(in, self().rate_config_.min_pwm, self().rate_config_.max_pwm);
   }
@@ -560,14 +640,20 @@ class BldcServoControl {
   ///       status_.d_A, status_.q_A, status_.torque_Nm, status_.motor_max_velocity
   ///
   /// Returns: SinCos for use by ISR_DoControl
+  // 计算电角度、SinCos、Id、Iq、转矩和速度限制
+  // cur_a：A 相电流。
+  // cur_b：B 相电流。
+  // cur_c：C 相电流。
+  // use_synthetic_theta：使用合成电角度。
   SinCos ISR_CalculateDerivedQuantities(
       float cur_a, float cur_b, float cur_c,
-      bool use_synthetic_theta) MOTEUS_CCM_ATTRIBUTE {
+      bool use_synthetic_theta) MOTEUS_CCM_ATTRIBUTE { // FOC算法
     // Filter bus voltage (matches real firmware ADC filtering).
     slow_bus_v_filter_(self().status_.bus_V, &self().status_.filt_bus_V);
     fast_bus_v_filter_(self().status_.bus_V, &self().status_.filt_1ms_bus_V);
 
     // Compute electrical theta.
+    // 电角度(有感/无感)
     const float electrical_theta = !use_synthetic_theta ?
         self().position_.electrical_theta :
         WrapZeroToTwoPi(
@@ -578,33 +664,34 @@ class BldcServoControl {
     self().status_.electrical_theta = electrical_theta;
 
     // Compute sin/cos for transforms.
-    const SinCos sin_cos = self().cordic(RadiansToQ31(electrical_theta));
+    const SinCos sin_cos = self().cordic(RadiansToQ31(electrical_theta));  // 当前角度的正弦与余弦。
     self().status_.sin = sin_cos.s;
     self().status_.cos = sin_cos.c;
 
     // DQ transform from phase currents.
-    DqTransform dq{sin_cos, cur_a, cur_b, cur_c};
+    DqTransform dq{sin_cos, cur_a, cur_b, cur_c};  // 三相电流投影到旋转坐标系后的分量。
     self().status_.d_A = dq.d;
     self().status_.q_A = self().motor_position_config()->output.sign * dq.q;
 
     // Calculate output torque from q-axis current.
+    // 输出轴转数与转子转数之比。
     const float rotor_to_output_ratio =
         self().motor_position_config()->rotor_to_output_ratio;
     // Cache the reciprocal for reuse by later ISR stages.  This runs
     // before ISR_DoControl so any downstream use sees a current value.
     inv_rotor_to_output_ratio_ = (rotor_to_output_ratio != 0.0f) ?
         (1.0f / rotor_to_output_ratio) : 0.0f;
-    const bool is_torque_on = torque_on();
+    const bool is_torque_on = torque_on();  // 是否处于转矩导通状态。
     self().status_.torque_Nm = is_torque_on ?
         (current_to_torque(self().status_.q_A) *
-         inv_rotor_to_output_ratio_) : 0.0f;
+         inv_rotor_to_output_ratio_) : 0.0f; // 输出力矩
     if (!is_torque_on) {
       self().status_.torque_error_Nm = 0.0f;
     }
 
     // Calculate maximum achievable motor velocity based on bus voltage.
 
-    const float unfiltered_base_velocity = [&]() {
+    const float unfiltered_base_velocity = [&]() { // 根据母线电压计算最大转速
       if (self().config_.fw.enable && self().v_per_hz_ > 0.0f) {
         // Current-dependent base speed for MTPA on SPMSM (Ld ≈ Lq).
         // With id = 0 below base speed, the voltage magnitude is:
@@ -618,16 +705,20 @@ class BldcServoControl {
         // for field weakening q-axis voltage headroom. This ensures that
         // id = 0 exactly at base_velocity with no discontinuity.
         // Note: no kSvpwmRatio here to match the non-FW path formula.
+        // 用于推算转速边界的有效电压。
         const float V_eff =
             self().fw_V_eff_factor_ * self().status_.filt_bus_V;
-        const float iq = self().status_.q_A;
-        const float omega_L_iq = self().pi_poles_Lq_ * iq;
+        const float iq = self().status_.q_A;  // 用于转速估算的 q 轴电流。
+        const float omega_L_iq = self().pi_poles_Lq_ * iq;  // 角速度 Liq。
+        // 求解转速上限所用二次方程的二次项系数。
         const float qa = self().v_per_hz_squared_ + omega_L_iq * omega_L_iq;
-        const float qb = self().two_R_v_per_hz_ * iq;
+        const float qb = self().two_R_v_per_hz_ * iq;  // 求解转速上限所用二次方程的一次项系数。
+        // 求解转速上限所用二次方程的常数项。
         const float qc =
             self().R_squared_ * iq * iq - V_eff * V_eff;
-        const float disc = qb * qb - 4.0f * qa * qc;
+        const float disc = qb * qb - 4.0f * qa * qc;  // 一元二次方程的判别式。
         if (disc >= 0.0f && qa > 0.0f) {
+          // 速度转子，单位为赫兹。
           const float vel_rotor_hz =
               (-qb + std::sqrt(disc)) / (2.0f * qa);
           return std::max(0.0f, vel_rotor_hz * rotor_to_output_ratio);
@@ -648,6 +739,7 @@ class BldcServoControl {
     // Uses the previous cycle's effective_max_current_A (set by
     // ISR_DoCurrentControl) which already accounts for all sources
     // of current derating (temperature, etc.).
+    // 速度上限。
     const float max_velocity = [&]() {
       if (!self().config_.fw.enable ||
           fw_id_char_at_max_current_ <= 0.0f) {
@@ -661,15 +753,18 @@ class BldcServoControl {
 
       // effective_max_current_A is already <= max_current_A by
       // construction in ISR_DoCurrentControl, so no need to re-min.
+      // 弱磁最大，单位为安培。
       const float fw_max_A =
           self().status_.effective_max_current_A *
           self().config_.fw.max_current_ratio;
 
       // Compute id_char at the effective max FW current (inductance
       // varies with current due to saturation).
+      // 弱磁电流达到上限时的等效电感。
       const float L_at_fw_max =
           self().motor_.inductance_d_H +
           self().motor_.inductance_d_scale * (-fw_max_A);
+      // 弱磁电流达到上限时的特征电流。
       const float id_char_at_fw_max =
           (L_at_fw_max > 0.0f && self().lambda_m_ > 0.0f) ?
           self().lambda_m_ / L_at_fw_max :
@@ -678,15 +773,19 @@ class BldcServoControl {
         return self().status_.motor_base_velocity;
       }
 
-      constexpr float kMaxCpsr = 3.0f;
+      constexpr float kMaxCpsr = 3.0f;  // 最大 Cpsr。
+      // 允许的电流幅值上限。
       const float Imax = std::min(
           self().half_over_R_ * self().status_.filt_bus_V,
           fw_max_A);
-      const float id_ratio = Imax / id_char_at_fw_max;
+      const float id_ratio = Imax / id_char_at_fw_max;  // 标识比值。
+      // 恒功率调速范围相对基速的倍数。
       const float cpsr = (id_ratio >= 1.0f) ? kMaxCpsr :
           std::min(kMaxCpsr, 1.0f / (1.0f - id_ratio));
+      // 按恒功率调速范围计算的速度上限。
       const float cpsr_velocity = cpsr * self().status_.motor_base_velocity;
 
+      // 电路板供电条件允许的最大速度。
       const float board_max_velocity =
           self().board_max_velocity_factor_ * rotor_to_output_ratio;
       return std::min(cpsr_velocity, board_max_velocity);
@@ -701,6 +800,7 @@ class BldcServoControl {
       // +-motor_max_velocity.  Clamp after the filters so the limit
       // takes effect immediately upon entering a synthetic theta
       // mode.
+      // 合成限值。
       const float synthetic_limit =
           max_synthetic_theta_rotor_hz_ * rotor_to_output_ratio;
       self().status_.motor_base_velocity =
@@ -717,7 +817,10 @@ class BldcServoControl {
     kAlwaysClear,
   };
 
+  // 在中断中清除 PID。
+  // force_clear：强制清除。
   void ISR_ClearPid(ClearMode force_clear) MOTEUS_CCM_ATTRIBUTE {
+    // 电流 PID 有效。
     const bool current_pid_active = [&]() MOTEUS_CCM_ATTRIBUTE {
       switch (self().status_.mode) {
         case kNumModes:
@@ -752,6 +855,7 @@ class BldcServoControl {
       self().status_.pid_q.desired = 0.0f;
     }
 
+    // 位置 PID 有效。
     const bool position_pid_active = [&]() MOTEUS_CCM_ATTRIBUTE {
       switch (self().status_.mode) {
         case kNumModes:
@@ -793,7 +897,7 @@ class BldcServoControl {
   //
   // This is only needed if `servo.bemf_feedforward<1`.  Scale the
   // correction accordingly.
-  void ISR_InitializePidForBemf() MOTEUS_CCM_ATTRIBUTE {
+  void ISR_InitializePidForBemf() MOTEUS_CCM_ATTRIBUTE { // BEMF前馈初始化PID积分值
     switch (self().status_.mode) {
       case kCurrent:
       case kPosition:
@@ -814,15 +918,19 @@ class BldcServoControl {
 
     if (self().v_per_hz_ <= 0.0f) { return; }
 
+    // 速度转子。
     const float velocity_rotor =
         self().status_.velocity_filt * self().inv_rotor_to_output_ratio_;
+    // q 轴控制环使用的比例。
     const float pid_q_share =
         std::max(0.0f, 1.0f - self().config_.bemf_feedforward);
     self().status_.pid_q.integral =
         -velocity_rotor * self().v_per_hz_ * pid_q_share;
   }
 
+  // 在控制中断中直接更新 PWM 输出。
   __attribute__((always_inline))
+  // pwm：PWM 接口或其配置。
   void ISR_DoPwmControlInline(const Vec3& pwm) MOTEUS_CCM_ATTRIBUTE {
     self().control_.pwm.a = LimitPwm(pwm.a);
     self().control_.pwm.b = LimitPwm(pwm.b);
@@ -835,6 +943,8 @@ class BldcServoControl {
   // current and position mode cycle passes through, uses
   // ISR_DoPwmControlInline instead, since the call costs ~15 cycles
   // there.
+  // 将占空比指令提交到三相 PWM 输出。
+  // pwm：PWM 接口或其配置。
   void ISR_DoPwmControl(const Vec3& pwm) MOTEUS_CCM_NOINLINE_ATTRIBUTE {
     ISR_DoPwmControlInline(pwm);
   }
@@ -842,20 +952,23 @@ class BldcServoControl {
   /// Assume that the voltages are intended to be balanced around the
   /// midpoint and can be shifted accordingly.  Return the PWM values
   /// to apply.
+  // 从三相电压分量计算平衡后的占空比。
   __attribute__((always_inline))
+  // voltage：电压。
   Vec3 ISR_CalculateBalancedPwm(const Vec3& voltage) MOTEUS_CCM_ATTRIBUTE {
     self().control_.voltage = voltage;
 
-    const float inv_bus_V = 1.0f / self().status_.filt_bus_V;
+    const float inv_bus_V = 1.0f / self().status_.filt_bus_V;  // 母线的倒数，单位为伏特。
+    // PWM 输入。
     const Vec3 pwm_in = {
         voltage.a * inv_bus_V,
         voltage.b * inv_bus_V,
         voltage.c * inv_bus_V};
 
-    const float pwmmin = std::min(pwm_in.a, std::min(pwm_in.b, pwm_in.c));
-    const float pwmmax = std::max(pwm_in.a, std::max(pwm_in.b, pwm_in.c));
+    const float pwmmin = std::min(pwm_in.a, std::min(pwm_in.b, pwm_in.c));  // 三相占空比中的最小值。
+    const float pwmmax = std::max(pwm_in.a, std::max(pwm_in.b, pwm_in.c));  // 三相占空比中的最大值。
 
-    const float offset = 0.5f * (pwmmin + pwmmax) - 0.5f;
+    const float offset = 0.5f * (pwmmin + pwmmax) - 0.5f;  // 偏移量。
 
     return Vec3{
         pwm_in.a - offset,
@@ -863,11 +976,17 @@ class BldcServoControl {
         pwm_in.c - offset};
   }
 
+  // 将平衡三相电压指令换算成 PWM 占空比并输出。
   __attribute__((always_inline))
+  // voltage：电压。
   void ISR_DoBalancedVoltageControl(const Vec3& voltage) MOTEUS_CCM_ATTRIBUTE {
     ISR_DoPwmControl(ISR_CalculateBalancedPwm(voltage));
   }
 
+  // 在中断中计算相位电压。
+  // sin_cos：当前角度的正弦与余弦。
+  // d_V：d 轴电压，单位为伏特。
+  // q_V：q 轴电压，单位为伏特。
   Vec3 ISR_CalculatePhaseVoltage(const SinCos& sin_cos,
                                  float d_V, float q_V) MOTEUS_CCM_ATTRIBUTE {
     if (self().position_.epoch != isr_motor_position_epoch_) {
@@ -880,6 +999,7 @@ class BldcServoControl {
     self().control_.d_V = d_V;
     self().control_.q_V = q_V;
 
+    // 从 d、q 轴电压反变换得到的三相分量。
     InverseDqTransform idt(
         sin_cos, self().control_.d_V,
         self().motor_position_config()->output.sign * self().control_.q_V);
@@ -887,6 +1007,10 @@ class BldcServoControl {
     return Vec3{idt.a, idt.b, idt.c};
   }
 
+  // 根据 d、q 轴电压指令计算三相输出。
+  // sin_cos：当前角度的正弦与余弦。
+  // d_V：d 轴电压，单位为伏特。
+  // q_V：q 轴电压，单位为伏特。
   void ISR_DoVoltageDQ(const SinCos& sin_cos,
                        float d_V, float q_V) MOTEUS_CCM_NOINLINE_ATTRIBUTE {
     ISR_DoPwmControlInline(
@@ -894,6 +1018,10 @@ class BldcServoControl {
             ISR_CalculatePhaseVoltage(sin_cos, d_V, q_V)));
   }
 
+  // 执行当前命令给定的 d、q 轴电压设定。
+  // sin_cos：当前角度的正弦与余弦。
+  // d_V：d 轴电压，单位为伏特。
+  // q_V：q 轴电压，单位为伏特。
   void ISR_DoVoltageDQCommand(const SinCos& sin_cos,
                               float d_V, float q_V) MOTEUS_CCM_ATTRIBUTE {
     if (self().motor_.poles == 0) {
@@ -907,7 +1035,7 @@ class BldcServoControl {
       return;
     }
 
-    const float max_V = self().max_V_factor_ * self().status_.filt_bus_V;
+    const float max_V = self().max_V_factor_ * self().status_.filt_bus_V;  // 本周期可用的电压幅值上限。
 
     ISR_DoBalancedVoltageControl(
         ISR_CalculatePhaseVoltage(
@@ -916,6 +1044,12 @@ class BldcServoControl {
             Limit(q_V, -max_V, max_V)));
   }
 
+  // D/Q 电流环(电流限幅、弱磁、D/Q PI、前馈、抗积分饱和)
+  // sin_cos：当前角度的正弦与余弦。
+  // i_d_A_in：进入限幅处理前的 d 轴电流指令，单位为安培。
+  // i_q_A_in：进入限幅处理前的 q 轴电流指令，单位为安培。
+  // feedforward_velocity_rotor：前馈速度转子。
+  // ignore_position_bounds：忽略位置边界。
   void ISR_DoCurrent(const SinCos& sin_cos, float i_d_A_in, float i_q_A_in,
                      float feedforward_velocity_rotor,
                      bool ignore_position_bounds) MOTEUS_CCM_ATTRIBUTE {
@@ -930,8 +1064,10 @@ class BldcServoControl {
       return;
     }
 
+    // limit_q_current：限值 q 电流。
+    // in_pair：同时传递电流设定值和此前记录的限幅原因。
     auto limit_q_current = [&](std::pair<float, errc> in_pair) -> std::pair<float, errc> MOTEUS_CCM_ATTRIBUTE {
-      const auto in = in_pair.first;
+      const auto in = in_pair.first;  // 输入。
       if (ignore_position_bounds) { return {in, in_pair.second}; }
 
       if (!std::isnan(self().position_config_.position_max) &&
@@ -960,29 +1096,35 @@ class BldcServoControl {
       return in_pair;
     };
 
+    // limit_q_velocity：限值 q 速度。
+    // in_pair：同时传递电流设定值和此前记录的限幅原因。
     auto limit_q_velocity = [&](std::pair<float, errc> in_pair) -> std::pair<float, errc> MOTEUS_CCM_ATTRIBUTE {
-      const auto in = in_pair.first;
-      const float abs_velocity = std::abs(self().position_.velocity);
+      const auto in = in_pair.first;  // 输入。
+      const float abs_velocity = std::abs(self().position_.velocity);  // 速度的绝对值。
       if (abs_velocity < self().config_.max_velocity ||
           self().position_.velocity * in < 0.0f) {
         return in_pair;
       }
+      // 降额比例。
       const float derate_fraction =
           1.0f - ((abs_velocity - self().config_.max_velocity) /
                   self().config_.max_velocity_derate);
+      // 允许输出的电流幅值。
       const float current_limit =
           std::max(0.0f, derate_fraction * self().config_.max_current_A);
+      // 解析或查找得到的可选故障。
       const errc maybe_fault = derate_fraction < 1.0f ? errc::kLimitMaxVelocity : errc::kLimitMaxCurrent;
       return LimitCode(in, -current_limit, current_limit,
                        maybe_fault, in_pair.second);
     };
 
-    float derate_fraction = fet_derate_fraction_;
-    errc derate_fault = errc::kLimitMaxCurrent;
+    float derate_fraction = fet_derate_fraction_;  // 降额比例。
+    errc derate_fault = errc::kLimitMaxCurrent;  // 降额故障。
     if (derate_fraction > 0.0f) {
       derate_fault = fet_derate_limit_;
     }
     if (std::isfinite(self().config_.motor_fault_temperature)) {
+      // 电机降额。
       const float motor_derate =
           ((self().status_.filt_motor_temp_C - motor_derate_temperature_) /
            self().config_.motor_temperature_margin);
@@ -996,6 +1138,7 @@ class BldcServoControl {
     // fet_derate_fraction_ is (see UpdateFetDerate()) and the motor
     // derate only ever raises it.
 
+    // 降额电流，单位为安培。
     const float derate_current_A =
         std::max<float>(
             0.0f,
@@ -1003,10 +1146,13 @@ class BldcServoControl {
             (self().config_.derate_current_A - self().config_.max_current_A) +
             self().config_.max_current_A);
 
+    // 温度限值，单位为安培。
     const float temp_limit_A = std::min<float>(
-        self().config_.max_current_A, derate_current_A);
+        self().config_.max_current_A, derate_current_A);// 温度降额
     self().status_.effective_max_current_A = temp_limit_A;
 
+    // limit_either_current：限值任一电流。
+    // in_pair：同时传递电流设定值和此前记录的限幅原因。
     auto limit_either_current = [&](std::pair<float, errc> in_pair) MOTEUS_CCM_ATTRIBUTE {
       return LimitCode(in_pair.first, -temp_limit_A, temp_limit_A, derate_fault, in_pair.second);
     };
@@ -1016,12 +1162,14 @@ class BldcServoControl {
     // We use a Constant Voltage Constant Power (CVCP) method with a
     // low-pass filter on the output to prevent oscillation at the
     // base velocity boundary.
+    // i_d_fw：id 弱磁。
+    // fw_errc_val：本次弱磁控制对应的限制原因。
     const auto [i_d_fw, fw_errc_val] = [&]() -> std::pair<float, errc> {
       // The exponential filter only asymptotically approaches zero, so
       // snap any sub-milliamp residual to exactly 0.  Otherwise a
       // lingering ~1e-30 value would keep kLimitFieldWeakening set
       // long after the motor has stopped.
-      constexpr float kIdDeadband = 1e-3f;
+      constexpr float kIdDeadband = 1e-3f;  // 标识死区。
 
       if (!self().config_.fw.enable) {
         // Feed 0 through the filter for smooth decay when FW is disabled.
@@ -1031,18 +1179,20 @@ class BldcServoControl {
         return {self().status_.fw.id_A, errc::kSuccess};
       }
 
+      // 最大电流的绝对值。
       const float abs_max_current =
           self().config_.fw.max_current_ratio *
           self().status_.effective_max_current_A;
 
-      const float base_speed = self().status_.motor_base_velocity;
+      const float base_speed = self().status_.motor_base_velocity;  // 基准转速。
 
       // We use control_velocity rather than the measured speed by
       // default, as it eliminates one possible source of feedback
       // instability.
+      // 速度用于弱磁。
       const float velocity_for_fw =
           self().status_.control_velocity.value_or(self().position_.velocity);
-      const float current_speed = std::abs(velocity_for_fw);
+      const float current_speed = std::abs(velocity_for_fw);  // 用于弱磁计算的转速幅值。
 
       // CVCP: id = -id_char * (1 - 1/speed_ratio)
       //         = -id_char * (current_speed - base_speed) / current_speed
@@ -1050,10 +1200,11 @@ class BldcServoControl {
       // Note: target_modulation is incorporated in base_velocity, so
       // the formula simplifies to this form.  At current_speed =
       // base_speed, id = 0 with no discontinuity.
+      // 弱磁区内由速度约束推算的直轴电流。
       const float id_cvcp = (current_speed > base_speed) ?
           -self().status_.fw.id_char *
-          (current_speed - base_speed) / current_speed : 0.0f;
-      const float id_raw = Limit(id_cvcp, -abs_max_current, 0.0f);
+          (current_speed - base_speed) / current_speed : 0.0f; // 弱磁控制
+      const float id_raw = Limit(id_cvcp, -abs_max_current, 0.0f);  // 平滑处理前的弱磁直轴电流目标。
 
       // Low-pass filter the id command to prevent oscillation at
       // the base velocity boundary.
@@ -1061,44 +1212,50 @@ class BldcServoControl {
       self().status_.fw.id_A =
           Threshold(self().status_.fw.id_A, -kIdDeadband, kIdDeadband);
 
-      const float result = self().status_.fw.id_A;
+      const float result = self().status_.fw.id_A;  // 保存本次运算的结果。
       return {
         result,
         result != 0.0f ? errc::kLimitFieldWeakening : errc::kSuccess
       };
     }();
 
+    // 初步 iqA 数值与状态码。
     const auto almost_i_q_A_pair =
         limit_either_current(
             limit_q_velocity(
                 limit_q_current(
                     std::make_pair(i_q_A_in, errc::kSuccess))));
+    // 初步 idA 数值与状态码。
     const auto almost_i_d_A_pair = limit_either_current(
         std::make_pair(i_d_A_in + i_d_fw, fw_errc_val));
 
-    const auto almost_i_q_A = almost_i_q_A_pair.first;
-    const auto almost_i_d_A = almost_i_d_A_pair.first;
+    const auto almost_i_q_A = almost_i_q_A_pair.first;  // 初步 iq，单位为安培。
+    const auto almost_i_d_A = almost_i_d_A_pair.first;  // 初步 id，单位为安培。
+    // 初步故障。
     const auto almost_fault =
         (almost_i_q_A_pair.second == errc::kSuccess) ?
         almost_i_d_A_pair.second : almost_i_q_A_pair.second;
 
     // Apply our power limits by limiting the maximum current command.
-    const float used_d_power_W = 1.5f * old_d_V_ * almost_i_d_A;
-    const float used_q_power_W = 1.5f * old_q_V_ * almost_i_q_A;
-    const float used_power = used_q_power_W + used_d_power_W;
+    const float used_d_power_W = 1.5f * old_d_V_ * almost_i_d_A;  // 已用 d 功率，单位为瓦特。
+    const float used_q_power_W = 1.5f * old_q_V_ * almost_i_q_A;  // 已用 q 功率，单位为瓦特。
+    const float used_power = used_q_power_W + used_d_power_W;  // 已用功率。
 
+    // i_d_A：d 轴电流，单位为安培。
+    // i_q_A：q 轴电流，单位为安培。
+    // limit_code：限值代码。
     const auto [i_d_A, i_q_A, limit_code] = [&]() {
       if (std::abs(used_power) < self().status_.max_power_W) {
         return std::make_tuple(almost_i_d_A, almost_i_q_A, almost_fault);
       }
 
-      const float scale = self().status_.max_power_W / std::abs(used_power);
+      const float scale = self().status_.max_power_W / std::abs(used_power);  // 比例系数。
 
       // The power formula is P = 1.5 * V * I, so scaling power by 'scale'
       // and back-calculating current gives: I_new = (P * scale) / (1.5 * V)
       // = (1.5 * V * I * scale) / (1.5 * V) = I * scale.
-      const float i_d_limited = almost_i_d_A * scale;
-      const float i_q_limited = almost_i_q_A * scale;
+      const float i_d_limited = almost_i_d_A * scale;  // 限制后的直轴电流及对应原因。
+      const float i_q_limited = almost_i_q_A * scale;  // 限制后的交轴电流及对应原因。
 
       return std::make_tuple(i_d_limited, i_q_limited, errc::kLimitMaxPower);
     }();
@@ -1108,10 +1265,15 @@ class BldcServoControl {
 
     UpdateEffectiveInductance(i_d_A);
 
-    const float max_V = self().max_V_factor_ * self().status_.filt_bus_V;
+    const float max_V = self().max_V_factor_ * self().status_.filt_bus_V;  // 本周期可用的电压幅值上限。
 
+    // limit_to_max_voltage：限值转为最大电压。
+    // denorm_d_V：反归一化 d，单位为伏特。
+    // denorm_q_V：反归一化 q，单位为伏特。
+    // inlimit：进入电压限幅前已经记录的限制原因。
     const auto limit_to_max_voltage = [max_V](float denorm_d_V, float denorm_q_V, errc inlimit) {
-      const float max_V_sq = max_V * max_V;
+      const float max_V_sq = max_V * max_V;  // 允许的电压矢量最大幅值的平方。
+      // 限幅前 d、q 电压矢量的长度。
       const float denorm_len =
           denorm_d_V * denorm_d_V + denorm_q_V * denorm_q_V;
       if (denorm_len < max_V_sq) {
@@ -1119,18 +1281,20 @@ class BldcServoControl {
       }
 
       // D-axis priority: clamp Vd first, then limit Vq to remaining headroom
-      const float d_V = Limit(denorm_d_V, -max_V, max_V);
-      const float q_max = sqrtf(std::max(0.0f, max_V_sq - d_V * d_V));
-      const float q_V = Limit(denorm_q_V, -q_max, q_max);
+      const float d_V = Limit(denorm_d_V, -max_V, max_V);  // d 轴电压，单位为伏特。
+      const float q_max = sqrtf(std::max(0.0f, max_V_sq - d_V * d_V));  // q 最大。
+      const float q_V = Limit(denorm_q_V, -q_max, q_max);  // q 轴电压，单位为伏特。
       return std::make_tuple(d_V, q_V, errc::kLimitMaxVoltage);
     };
 
     if (!self().config_.voltage_mode_control) {
       // Use the control velocity for improved stability.
+      // 控制速度转子。
       const float control_velocity_rotor =
           self().status_.control_velocity.value_or(
               self().position_.velocity) *
           self().inv_rotor_to_output_ratio_;
+      // 角速度电气。
       const float omega_electrical =
           control_velocity_rotor * k2Pi * (self().motor_.poles * 0.5f);
 
@@ -1140,19 +1304,24 @@ class BldcServoControl {
       // voltage command at high speed.  Commanded currents also avoid
       // the unit-delay algebraic loop between the PID output and the
       // current it commands back through the cross-coupling term.
+      // 交叉耦合 d 前馈。
       const float cross_coupling_d_ff =
           -omega_electrical * self().motor_.inductance_q_H * i_q_A *
           self().config_.cross_coupling_feedforward;
 
+      // D/Q 轴 PI 控制(含前馈补偿控制)
+      // 反归一化 d，单位为伏特。
       const float denorm_d_V =
           self().pid_d_.Apply(self().status_.d_A, i_d_A, self().rate_config_.period_s) +
           i_d_A * self().config_.current_feedforward * self().motor_.resistance_ohm +
           cross_coupling_d_ff;
 
+      // 交叉耦合 q 前馈。
       const float cross_coupling_q_ff =
           omega_electrical * self().status_.inductance_d_H * i_d_A *
           self().config_.cross_coupling_feedforward;
 
+      // 反归一化 q，单位为伏特。
       const float denorm_q_V =
           self().pid_q_.Apply(self().status_.q_A, i_q_A, self().rate_config_.period_s) +
           i_q_A * self().config_.current_feedforward * self().motor_.resistance_ohm +
@@ -1161,6 +1330,10 @@ class BldcServoControl {
            self().config_.bemf_feedforward *
            self().v_per_hz_);
 
+      // 电压限幅与 Anti-Windup
+      // d_V：d 轴电压，单位为伏特。
+      // q_V：q 轴电压，单位为伏特。
+      // final_limit_code：实际生效的输出限制原因，供遥测上报。
       auto [d_V, q_V, final_limit_code] =
           limit_to_max_voltage(denorm_d_V, denorm_q_V, limit_code);
 
@@ -1170,9 +1343,11 @@ class BldcServoControl {
       }
 
       // Back-calculation anti-windup.
+      // d 前馈。
       const float d_feedforward =
           i_d_A * self().config_.current_feedforward * self().motor_.resistance_ohm +
           cross_coupling_d_ff;
+      // q 前馈。
       const float q_feedforward =
           i_q_A * self().config_.current_feedforward * self().motor_.resistance_ohm +
           cross_coupling_q_ff +
@@ -1181,13 +1356,13 @@ class BldcServoControl {
            self().v_per_hz_);
 
       if (d_V != denorm_d_V) {
-        const float target_pid_d = d_V - d_feedforward;
+        const float target_pid_d = d_V - d_feedforward;  // 目标 PIDd。
         self().status_.pid_d.integral =
             -target_pid_d - pid_d_config_.kp * self().status_.pid_d.error;
       }
 
       if (q_V != denorm_q_V) {
-        const float target_pid_q = q_V - q_feedforward;
+        const float target_pid_q = q_V - q_feedforward;  // 目标 PIDq。
         self().status_.pid_q.integral =
             -target_pid_q - pid_q_config_.kp * self().status_.pid_q.error;
       }
@@ -1210,6 +1385,9 @@ class BldcServoControl {
           1.5f * (i_d_A * i_d_A * self().motor_.resistance_ohm +
                   i_q_A * i_q_A * self().motor_.resistance_ohm);
 
+      // d_V：d 轴电压，单位为伏特。
+      // q_V：q 轴电压，单位为伏特。
+      // final_limit_code：实际生效的输出限制原因，供遥测上报。
       auto [d_V, q_V, final_limit_code] = limit_to_max_voltage(
           i_d_A * self().motor_.resistance_ohm,
           i_q_A * self().motor_.resistance_ohm +
@@ -1227,9 +1405,12 @@ class BldcServoControl {
     }
   }
 
+  // 位置环(位置 PID → 目标力矩 → 目标 Iq)
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
   void ISR_DoPosition(const SinCos& sin_cos,
                       CommandData* data) MOTEUS_CCM_ATTRIBUTE {
-    PID::ApplyOptions apply_options;
+    PID::ApplyOptions apply_options;  // 本次控制更新使用的参数。
     apply_options.kp_scale = data->kp_scale;
     apply_options.kd_scale = data->kd_scale;
     apply_options.ilimit_scale = data->ilimit_scale;
@@ -1238,16 +1419,19 @@ class BldcServoControl {
                          data->feedforward_Nm, data->velocity);
   }
 
+  // 以零速度为目标运行控制回路。
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
   void ISR_DoZeroVelocity(const SinCos& sin_cos,
                            CommandData* data) MOTEUS_CCM_ATTRIBUTE {
-    CommandData zero_velocity;
+    CommandData zero_velocity;  // 选择以零速为目标的控制方式。
 
     zero_velocity.mode = kPosition;
     zero_velocity.position = std::numeric_limits<float>::quiet_NaN();
     zero_velocity.velocity = 0.0f;
     zero_velocity.timeout_s = std::numeric_limits<float>::quiet_NaN();
 
-    PID::ApplyOptions apply_options;
+    PID::ApplyOptions apply_options;  // 本次控制更新使用的参数。
     apply_options.kp_scale = 0.0f;
     apply_options.kd_scale = data->kd_scale;
     apply_options.ilimit_scale = 0.0f;
@@ -1257,17 +1441,26 @@ class BldcServoControl {
                          0.0f, 0.0f);
   }
 
+  // 位置环内容
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
+  // pid_options：PID 选项。
+  // max_torque_Nm：转矩上限，单位为牛米。
+  // feedforward_Nm：前馈，单位为牛米。
+  // velocity：速度。
   void ISR_DoPositionCommon(
       const SinCos& sin_cos, CommandData* data,
       const PID::ApplyOptions& pid_options,
       float max_torque_Nm,
       float feedforward_Nm,
       float velocity) MOTEUS_CCM_ATTRIBUTE {
+    // 绝对相对差值。
     const int64_t absolute_relative_delta =
         self().absolute_relative_delta() << 32ll;
 
+    // 速度指令。
     const float velocity_command =
-        BldcServoPosition::UpdateCommand(
+        BldcServoPosition::UpdateCommand( // 目标位置、速度和加速度约束
             &self().status_,
             &self().config_,
             &self().position_config_,
@@ -1289,11 +1482,12 @@ class BldcServoControl {
           65536.0f;
       self().status_.velocity = velocity_command;
 
-      if (!std::isnan(data->fixed_current_override)) {
+      if (!std::isnan(data->fixed_current_override)) { // 电流环
         ISR_DoCurrent(sin_cos,
                       data->fixed_current_override,
                       0.0f, 0.0f, data->ignore_position_bounds);
       } else {
+        // 固定电压。
         const float fixed_voltage =
             std::isnan(data->fixed_voltage_override) ?
             self().config_.fixed_voltage_control_V +
@@ -1318,15 +1512,18 @@ class BldcServoControl {
       return;
     }
 
+    // 实测速度。
     const float measured_velocity = velocity_command +
         Threshold(
             self().position_.velocity - velocity_command, -self().config_.velocity_threshold,
             self().config_.velocity_threshold);
 
+    // 惯量前馈，单位为牛米。
     const float inertia_feedforward_Nm =
         2.0f * kPi * self().status_.control_acceleration *
         self().config_.inertia_feedforward;
 
+    // 位置 PID 计算力矩
     const float unlimited_torque_Nm =
         (self().pid_position_.Apply(
             (static_cast<int32_t>(
@@ -1355,10 +1552,11 @@ class BldcServoControl {
       return;
     }
 
+    // 限幅后的转矩值及触发限制的原因。
     const auto limited_torque_Nm_pair =
         LimitCode(unlimited_torque_Nm, -max_torque_Nm, max_torque_Nm,
                   errc::kLimitMaxTorque, errc::kSuccess);
-    const auto limited_torque_Nm = limited_torque_Nm_pair.first;
+    const auto limited_torque_Nm = limited_torque_Nm_pair.first;  // 限幅后转矩，单位为牛米。
     if (limited_torque_Nm_pair.second != errc::kSuccess &&
         self().status_.mode != kFault) {
       self().status_.fault = limited_torque_Nm_pair.second;
@@ -1367,40 +1565,49 @@ class BldcServoControl {
     self().control_.torque_Nm = limited_torque_Nm;
     self().status_.torque_error_Nm = self().status_.torque_Nm - self().control_.torque_Nm;
 
+    // 力矩转换成 Q 轴电流
     const float limited_q_A =
         torque_to_current(limited_torque_Nm *
                           self().motor_position_config()->rotor_to_output_ratio);
 
     {
-      const auto* pos_config = self().motor_position_config();
-      const auto commutation_source = pos_config->commutation_source;
+      const auto* pos_config = self().motor_position_config();  // 位置配置。
+      const auto commutation_source = pos_config->commutation_source;  // 换相来源。
+      // 换相位置。
       const float commutation_position =
           self().position_.sources[commutation_source].filtered_value *
           self().commutation_inv_cpr_;
 
+      // 采样。
       auto sample =
+          // table：表。
+          // scale：比例系数。
           [&](const auto& table, float scale) {
+            // 左侧索引。
             const int left_index = std::min<int>(
                 table.size() - 1,
                 static_cast<int>(table.size() * commutation_position));
-            const int right_index = (left_index + 1) % table.size();
+            const int right_index = (left_index + 1) % table.size();  // 右侧索引。
+            // 补偿比例。
             const float comp_fraction =
                 (commutation_position -
                  static_cast<float>(left_index) / table.size()) *
                 static_cast<float>(table.size());
-            const float left_comp = table[left_index] * scale;
-            const float right_comp = table[right_index] * scale;
+            const float left_comp = table[left_index] * scale;  // 左侧补偿。
+            const float right_comp = table[right_index] * scale;  // 右侧补偿。
 
             return (right_comp - left_comp) * comp_fraction + left_comp;
           };
+      // q 补偿，单位为安培。
       const float q_comp_A = sample(self().motor_.cogging_dq_comp,
                                     self().motor_.cogging_dq_scale);
 
       self().control_.q_comp_A = q_comp_A;
     }
 
-    const float compensated_q_A = limited_q_A + self().control_.q_comp_A;
+    const float compensated_q_A = limited_q_A + self().control_.q_comp_A;  // 补偿后 q，单位为安培。
 
+    // q 轴电流，单位为安培。
     const float q_A =
         is_torque_constant_configured() ?
         compensated_q_A :
@@ -1412,24 +1619,28 @@ class BldcServoControl {
     // max_regen_power_W, inject d-axis current to dissipate the
     // excess as I^2*R in the windings.  This acts before bus voltage
     // rises, unlike voltage-feedback flux braking.
+    // 预先 d，单位为安培。
     const float preemptive_d_A = [&]() MOTEUS_CCM_ATTRIBUTE {
       if (!std::isfinite(self().config_.max_regen_power_W)) {
         return 0.0f;
       }
 
-      const float velocity = self().position_.velocity;
+      const float velocity = self().position_.velocity;  // 速度。
       // Only active during regeneration (braking opposes motion).
       if (velocity * q_A >= 0.0f) { return 0.0f; }
 
       // P_regen = |q_A| * Kt * |ω_rotor|
       // velocity is in output frame; convert to rotor frame.
       // (Kt already includes the 3/2 factor for 3-phase torque.)
+      // 转子速度。
       const float rotor_velocity =
           velocity * self().inv_rotor_to_output_ratio_;
+      // 再生功率。
       const float regen_power =
           std::abs(q_A) * torque_constant_ *
           std::abs(rotor_velocity) * k2Pi;
 
+      // 超出量。
       const float excess =
           regen_power - self().config_.max_regen_power_W;
       if (excess <= 0.0f) { return 0.0f; }
@@ -1447,7 +1658,9 @@ class BldcServoControl {
     // headroom at any speed and composes naturally with field
     // weakening.  Both are negative, and there is no discontinuity at
     // the base-speed crossing.
+    // 反馈 d，单位为安培。
     const float fb_d_A = [&]() MOTEUS_CCM_ATTRIBUTE {
+      // 记录本次操作的错误状态。
       const auto error = (
           self().status_.filt_1ms_bus_V - flux_brake_min_voltage_);
 
@@ -1459,7 +1672,7 @@ class BldcServoControl {
     }();
 
     // Use whichever is more negative (stronger).
-    const float d_A = std::min(preemptive_d_A, fb_d_A);
+    const float d_A = std::min(preemptive_d_A, fb_d_A);  // d 轴电流，单位为安培。
 
     if (d_A != 0.0f && self().status_.mode != kFault) {
       self().status_.fault = errc::kLimitFluxBraking;
@@ -1471,8 +1684,12 @@ class BldcServoControl {
         data->ignore_position_bounds);
   }
 
+  // 超出位置边界时施加恢复力矩。
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
   void ISR_DoStayWithinBounds(const SinCos& sin_cos,
                                CommandData* data) MOTEUS_CCM_ATTRIBUTE {
+    // 目标位置。
     const auto target_position = [&]() MOTEUS_CCM_ATTRIBUTE -> std::optional<float> {
       if (!std::isnan(data->bounds_min) &&
           self().position_.position < data->bounds_min) {
@@ -1492,7 +1709,7 @@ class BldcServoControl {
       self().status_.control_velocity = {};
       self().status_.control_acceleration = {};
 
-      PID::ApplyOptions apply_options;
+      PID::ApplyOptions apply_options;  // 本次控制更新使用的参数。
       apply_options.kp_scale = 0.0;
       apply_options.kd_scale = 0.0;
       apply_options.ilimit_scale = 0.0;
@@ -1504,11 +1721,12 @@ class BldcServoControl {
     }
 
     // Control position to whichever bound we are currently violating.
-    PID::ApplyOptions apply_options;
+    PID::ApplyOptions apply_options;  // 本次控制更新使用的参数。
     apply_options.kp_scale = data->kp_scale;
     apply_options.kd_scale = data->kd_scale;
     apply_options.ilimit_scale = data->ilimit_scale;
 
+    // 绝对相对差值。
     const int64_t absolute_relative_delta =
         self().absolute_relative_delta() << 32ll;
     data->position_relative_raw =
@@ -1525,6 +1743,8 @@ class BldcServoControl {
         data->max_torque_Nm, data->feedforward_Nm, 0.0f);
   }
 
+  // 虚拟电角度控制
+  // data：供当前操作读取或更新的数据。
   void ISR_DoVoltageFOC(BldcServoCommandData* data) MOTEUS_CCM_ATTRIBUTE {
     // kVoltageFoc commutates from a host commanded theta_rate rather
     // than an encoder, so it is subject to the
@@ -1532,14 +1752,18 @@ class BldcServoControl {
     data->theta_rate = Limit(
         data->theta_rate, -kMaxVoltageFocThetaRate, kMaxVoltageFocThetaRate);
     data->theta += data->theta_rate * self().rate_config_.period_s;
-    SinCos sc = self().cordic(RadiansToQ31(data->theta));
+    SinCos sc = self().cordic(RadiansToQ31(data->theta));  // 当前电角度的正弦与余弦。
+    // 电压上限。
     const float max_voltage = (0.5f - self().rate_config_.min_pwm) *
         self().status_.filt_bus_V * kSvpwmRatio;
+    // 从 d、q 轴电压反变换得到的三相分量。
     InverseDqTransform idt(sc,
         Limit(data->voltage, -max_voltage, max_voltage), 0);
     ISR_DoBalancedVoltageControl(Vec3{idt.a, idt.b, idt.c});
   }
 
+  // 执行停止模式下的输出处理。
+  // sin_cos：当前角度的正弦与余弦。
   void ISR_DoStopped(const SinCos& sin_cos) MOTEUS_CCM_NOINLINE_ATTRIBUTE {
     if (self().status_.cooldown_count) {
       if (self().status_.cooldown_count > self().config_.cooldown_brake) {
@@ -1557,19 +1781,22 @@ class BldcServoControl {
     self().status_.fw.id_A = 0.0f;
   }
 
+  // 执行位置命令超时后的控制策略。
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
   void ISR_DoPositionTimeout(const SinCos& sin_cos,
                               CommandData* data) MOTEUS_CCM_ATTRIBUTE {
     if (self().config_.timeout_mode == kStopped) {
       ISR_DoStopped(sin_cos);
     } else if (self().config_.timeout_mode == kPosition) {
-      CommandData timeout_data;
+      CommandData timeout_data;  // 超时数据。
       timeout_data.mode = kPosition;
       timeout_data.position = std::numeric_limits<float>::quiet_NaN();
       timeout_data.velocity_limit = self().config_.default_velocity_limit;
       timeout_data.accel_limit = self().config_.default_accel_limit;
       timeout_data.timeout_s = std::numeric_limits<float>::quiet_NaN();
 
-      PID::ApplyOptions apply_options;
+      PID::ApplyOptions apply_options;  // 本次控制更新使用的参数。
       ISR_DoPositionCommon(
           sin_cos, &timeout_data, apply_options,
           timeout_data.max_torque_Nm,
@@ -1584,10 +1811,13 @@ class BldcServoControl {
     }
   }
 
+  // 施加测试激励并记录用于测量电感的电流响应。
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
   void ISR_DoMeasureInductance(const SinCos& sin_cos,
                                 CommandData* data) MOTEUS_CCM_ATTRIBUTE {
-    const int8_t old_sign = self().status_.meas_ind_phase > 0 ? 1 : -1;
-    const float old_sign_float = old_sign > 0 ? 1.0f : -1.0f;
+    const int8_t old_sign = self().status_.meas_ind_phase > 0 ? 1 : -1;  // 更新前的决定输出方向的符号。
+    const float old_sign_float = old_sign > 0 ? 1.0f : -1.0f;  // 更新前的符号浮点。
 
     self().status_.meas_ind_phase += -old_sign;
 
@@ -1595,19 +1825,22 @@ class BldcServoControl {
       self().status_.meas_ind_phase = -old_sign * data->meas_ind_period;
     }
 
+    // 偏移量。
     const float offset = std::isfinite(data->fixed_voltage_override) ?
         data->fixed_voltage_override :
         0.0f;
 
+    // 本周期可用的电压幅值上限。
     const float max_V = (0.5f - self().rate_config_.min_pwm) *
         self().status_.filt_bus_V * kSvpwmRatio;
 
+    // 激励。
     const float excitation =
         data->d_V * (self().status_.meas_ind_phase > 0 ? 1.0f : -1.0f);
 
     if (data->meas_ind_axis == 0) {
       // D-axis excitation (default behavior).
-      const float d_V = Limit(offset + excitation, -max_V, max_V);
+      const float d_V = Limit(offset + excitation, -max_V, max_V);  // d 轴电压，单位为伏特。
 
       self().status_.meas_ind_integrator +=
           (self().status_.d_A - self().status_.meas_ind_old_d_A) *
@@ -1619,8 +1852,8 @@ class BldcServoControl {
     } else {
       // Q-axis excitation: apply excitation on q-axis, keep d-axis
       // offset to hold rotor position.
-      const float d_V = Limit(offset, -max_V, max_V);
-      const float q_V = Limit(excitation, -max_V, max_V);
+      const float d_V = Limit(offset, -max_V, max_V);  // d 轴电压，单位为伏特。
+      const float q_V = Limit(excitation, -max_V, max_V);  // q 轴电压，单位为伏特。
 
       self().status_.meas_ind_integrator +=
           (self().status_.q_A - self().status_.meas_ind_old_q_A) *
@@ -1632,12 +1865,15 @@ class BldcServoControl {
     }
   }
 
+  // 在中断中开始采集校准数据。
   void ISR_StartCalibrating() MOTEUS_CCM_ATTRIBUTE {
     isr_motor_position_epoch_ = self().position_.epoch;
     self().status_.mode = kEnabling;
     self().StartCalibrating();
   }
 
+  // 检查命令模式并执行相应的状态切换。
+  // data：供当前操作读取或更新的数据。
   void ISR_MaybeChangeMode(CommandData* data) MOTEUS_CCM_ATTRIBUTE {
     switch (data->mode) {
       case kNumModes:
@@ -1734,24 +1970,29 @@ class BldcServoControl {
     }
   }
 
+  // FOC算法(模式管理、故障判断、控制分发)
+  // sin_cos：当前角度的正弦与余弦。
+  // data：供当前操作读取或更新的数据。
   void ISR_DoControl(const SinCos& sin_cos,
                      CommandData* data) MOTEUS_CCM_ATTRIBUTE {
-    old_d_V_ = self().control_.d_V;
+    old_d_V_ = self().control_.d_V; // 1、保存上一个周期的 D/Q 电压
     old_q_V_ = self().control_.q_V;
 
     self().control_.Clear();
 
+    // 2、更新指令超时时间
     if (!std::isnan(self().status_.timeout_s) && self().status_.timeout_s > 0.0f) {
       self().status_.timeout_s =
           std::max(0.0f, self().status_.timeout_s - self().rate_config_.period_s);
     }
 
     // See if we need to update our current mode.
-    if (data->mode != self().status_.mode) {
+    if (data->mode != self().status_.mode) { // 3、处理模式切换
       ISR_MaybeChangeMode(data);
     }
 
     // Handle our persistent fault conditions.
+    // 4、检查故障
     if (self().status_.mode != kStopped && self().status_.mode != kFault) {
       if (self().motor_driver_fault()) {
         self().status_.mode = kFault;
@@ -1795,7 +2036,7 @@ class BldcServoControl {
       self().status_.cooldown_count = self().config_.cooldown_brake;
     }
 
-    switch (self().status_.mode) {
+    switch (self().status_.mode) { // 5、根据模式执行控制
       case kNumModes:
       case kStopped: {
         ISR_DoStopped(sin_cos);
@@ -1864,9 +2105,13 @@ class BldcServoControl {
   }
 
  protected:
+  // 返回派生类实例，供控制算法访问其状态。
   Impl& self() { return static_cast<Impl&>(*this); }
+  // 返回派生类实例，供控制算法访问其状态。
   const Impl& self() const { return static_cast<const Impl&>(*this); }
 
+  // 按当前控制频率初始化滤波器系数。
+  // pwm_rate_hz：PWM 的开关频率，单位为赫兹。
   void InitControlFilters(float pwm_rate_hz) {
     max_velocity_filter_ = ExponentialFilter(pwm_rate_hz, 10.0f);
     base_velocity_filter_ = ExponentialFilter(pwm_rate_hz, 5.0f);
@@ -1876,50 +2121,63 @@ class BldcServoControl {
     fast_bus_v_filter_ = ExponentialFilter(pwm_rate_hz, 1000.0f);
   }
 
-  float v_per_hz_ = 0.0f;
-  float lambda_m_ = 0.0f;
+  float v_per_hz_ = 0.0f;  // 与每赫兹转速对应的反电动势系数。
+  float lambda_m_ = 0.0f;  // 用于电压模型的永磁体磁链。
 
   // Precomputed constants used by the FW base velocity quadratic in
   // ISR_CalculateDerivedQuantities.
+  // 反电动势与速度之比的平方，供速度边界计算复用。
   float v_per_hz_squared_ = 0.0f;           // v_per_hz^2
+  // pi 磁极数 Lq。
   float pi_poles_Lq_ = 0.0f;                // kPi * poles * inductance_q_H
+  // 两倍 Rv 每，单位为赫兹。
   float two_R_v_per_hz_ = 0.0f;             // 2 * R * v_per_hz
+  // R 平方。
   float R_squared_ = 0.0f;                  // R^2
+  // 将可用母线电压折算为弱磁模型有效电压的系数。
   float fw_V_eff_factor_ = 0.0f;            // max_voltage_ratio * target_modulation * 0.5
+  // 半最大电压比值除以 v 每，单位为赫兹。
   float half_max_voltage_ratio_over_v_per_hz_ = 0.0f;  // max_voltage_ratio * 0.5 / v_per_hz
+  // 将母线电压折算为可用电压幅值的系数。
   float max_V_factor_ = 0.0f;               // max_voltage_ratio * kSvpwmRatio * 0.5 (multiplied by filt_bus_V for max_V)
+  // 弱磁最大电流，单位为安培。
   float fw_max_current_A_ = 0.0f;           // fw.max_current_ratio * max_current_A
+  // 在弱磁电流上限处预先计算的特征电流。
   float fw_id_char_at_max_current_ = 0.0f;  // lambda_m / L_d(-fw_max_current_A_)
+  // 半除以 R。
   float half_over_R_ = 0.0f;                // 0.5 / resistance_ohm (multiplied by filt_bus_V for Imax voltage limit)
+  // 电路板最大速度系数。
   float board_max_velocity_factor_ = 0.0f;  // 0.5 * (max_voltage - kBoardVoltageMargin) / v_per_hz (multiplied by rotor_to_output_ratio for board_max_velocity)
+  // 合成电角度转子上限，单位为赫兹。
   float max_synthetic_theta_rotor_hz_ = 0.0f;  // kMaxSyntheticThetaElectricalHz * 2 / poles (multiplied by rotor_to_output_ratio for the synthetic theta velocity limit)
+  // 换相倒数每圈计数。
   float commutation_inv_cpr_ = 0.0f;        // 1 / commutation source cpr (avoids u32->float convert and divide every ISR)
   // Cached torque model — reconstructed in UpdateDerivedMotorConstants
   // so the per-call setup (including reciprocals) stays out of the
   // ISR hot path.
-  TorqueModel torque_model_;
+  TorqueModel torque_model_;  // 转矩模型。
 
   // 1 / rotor_to_output_ratio — computed once per ISR in
   // ISR_CalculateDerivedQuantities and reused by later stages that
   // would otherwise divide by rotor_to_output_ratio repeatedly.
   // Not precomputed at config time because motor_position config
   // changes do not trigger UpdateDerivedMotorConstants.
-  float inv_rotor_to_output_ratio_ = 0.0f;
+  float inv_rotor_to_output_ratio_ = 0.0f;  // 输出轴转数与转子转数之比的倒数。
 
-  SimplePI::Config pid_d_config_;
-  SimplePI::Config pid_q_config_;
-  float pid_dq_w_ = 0.0f;
+  SimplePI::Config pid_d_config_;  // d 轴电流控制器的增益配置。
+  SimplePI::Config pid_q_config_;  // q 轴电流控制器的增益配置。
+  float pid_dq_w_ = 0.0f;  // 电流环带宽对应的角频率，单位为弧度每秒。
 
-  ExponentialFilter max_velocity_filter_;
-  ExponentialFilter base_velocity_filter_;
-  ExponentialFilter fw_id_filter_;
-  ExponentialFilter slow_bus_v_filter_;
-  ExponentialFilter fast_bus_v_filter_;
+  ExponentialFilter max_velocity_filter_;  // 速度滤波上限。
+  ExponentialFilter base_velocity_filter_;  // 基准速度滤波。
+  ExponentialFilter fw_id_filter_;  // 平滑弱磁直轴电流设定值的滤波器。
+  ExponentialFilter slow_bus_v_filter_;  // 慢速母线 v 滤波。
+  ExponentialFilter fast_bus_v_filter_;  // 快速母线 v 滤波。
 
   // Previous ISR's applied d/q voltages, used for the power
   // accounting that runs one step behind the current command.
-  float old_d_V_ = 0.0f;
-  float old_q_V_ = 0.0f;
+  float old_d_V_ = 0.0f;  // 更新前的 d，单位为伏特。
+  float old_q_V_ = 0.0f;  // 更新前的 q，单位为伏特。
 };
 
 }  // namespace moteus

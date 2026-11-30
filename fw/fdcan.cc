@@ -16,11 +16,13 @@
 
 #include "PeripheralPins.h"
 
-extern const PinMap PinMap_CAN_TD[];
-extern const PinMap PinMap_CAN_RD[];
+extern const PinMap PinMap_CAN_TD[];  // CAN 发送外设与可用引脚的映射表。
+extern const PinMap PinMap_CAN_RD[];  // CAN 接收外设与可用引脚的映射表。
 
 namespace moteus {
 namespace {
+// 选择能容纳有效载荷的最小 CAN FD 长度编码。
+// size：本次操作涉及的数据长度。
 constexpr uint32_t RoundUpDlc(size_t size) {
   if (size == 0) { return FDCAN_DLC_BYTES_0; }
   if (size == 1) { return FDCAN_DLC_BYTES_1; }
@@ -41,19 +43,23 @@ constexpr uint32_t RoundUpDlc(size_t size) {
   return 0;
 }
 
+// 由目标比特率和时间段上限推算 CAN 位时序。
+// bitrate：比特率。
+// max_time_seg1：时间时间段 1 上限。
+// max_time_seg2：时间时间段 2 上限。
 FDCan::Rate MakeTime(int bitrate, int max_time_seg1, int max_time_seg2) {
-  FDCan::Rate result;
+  FDCan::Rate result;  // 保存本次运算的结果。
 
   result.prescaler = 1;
 
-  uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();
-  uint32_t total_divisor = 0;
+  uint32_t pclk1 = HAL_RCC_GetPCLK1Freq();  // APB1 外设时钟频率。
+  uint32_t total_divisor = 0;  // 总分频因子。
 
   while (true) {
     total_divisor = (pclk1 / result.prescaler) / bitrate;
 
     // One of the divisor counts comes for free.
-    const auto actual_divisor = total_divisor - 1;
+    const auto actual_divisor = total_divisor - 1;  // 实际分频因子。
 
     // Split up the remainder roughly 3/1
     result.time_seg2 = actual_divisor / 3;
@@ -73,6 +79,9 @@ FDCan::Rate MakeTime(int bitrate, int max_time_seg1, int max_time_seg2) {
   return result;
 }
 
+// 将显式指定的位时序参数合并到默认配置。
+// base：基准。
+// overlay：覆盖。
 FDCan::Rate ApplyRateOverride(FDCan::Rate base, FDCan::Rate overlay) {
   if (overlay.prescaler >= 0) {
     base.prescaler = overlay.prescaler;
@@ -90,23 +99,30 @@ FDCan::Rate ApplyRateOverride(FDCan::Rate base, FDCan::Rate overlay) {
 }
 }
 
+// FDCAN 的处理操作。
+// options：初始化或执行本操作时采用的选项。
 FDCan::FDCan(const Options& options)
     : options_(options) {
   Init();
 }
 
+// 配置滤波器。
+// filters：滤波器。
 void FDCan::ConfigureFilters(const FilterConfig& filters) {
   options_.filters = filters;
   Init();
 }
 
+// 初始化外设寄存器及相关状态。
 void FDCan::Init() {
-  const auto& options = options_;
+  const auto& options = options_;  // 初始化或执行本操作时采用的选项。
 
   __HAL_RCC_FDCAN_CLK_ENABLE();
 
   {
+    // 获取 FDCAN 外设和引脚映射
     const auto can_td = pinmap_peripheral(options.td, PinMap_CAN_TD);
+    // CAN 接收引脚对应的外设映射。
     const auto can_rd = pinmap_peripheral(options.rd, PinMap_CAN_RD);
     can_ = reinterpret_cast<FDCAN_GlobalTypeDef*>(
         pinmap_merge(can_td, can_rd));
@@ -115,8 +131,9 @@ void FDCan::Init() {
   pinmap_pinout(options.td, PinMap_CAN_TD);
   pinmap_pinout(options.rd, PinMap_CAN_RD);
 
-  auto& can = hfdcan1_;
+  auto& can = hfdcan1_;  // CAN 对应的数据。
 
+  // 设置 FDCAN 工作模式
   can.Instance = can_;
   can.Init.ClockDivider = FDCAN_CLOCK_DIV1;
   can.Init.FrameFormat = [&]() {
@@ -140,8 +157,10 @@ void FDCan::Init() {
   can.Init.TransmitPause = ENABLE;
   can.Init.ProtocolException = DISABLE;
 
+  // 计算波特率
   auto nominal = ApplyRateOverride(MakeTime(options.slow_bitrate, 255, 127),
                                    options.rate_override);
+  // 数据阶段的位时序配置。
   auto fast = ApplyRateOverride(MakeTime(options.fast_bitrate, 31, 15),
                                 options.fdrate_override);
 
@@ -159,9 +178,11 @@ void FDCan::Init() {
   can.Init.DataTimeSeg1 = fast.time_seg1;
   can.Init.DataTimeSeg2 = fast.time_seg2;
 
+  // 配置过滤器
   can.Init.StdFiltersNbr =
       std::count_if(
           options.filters.begin, options.filters.end,
+          // filter：滤波。
           [](const auto& filter) {
             return (filter.action != FilterAction::kDisable &&
                     filter.type == FilterType::kStandard);
@@ -169,6 +190,7 @@ void FDCan::Init() {
   can.Init.ExtFiltersNbr =
       std::count_if(
           options.filters.begin, options.filters.end,
+          // filter：滤波。
           [](const auto& filter) {
             return (filter.action != FilterAction::kDisable &&
                     filter.type == FilterType::kExtended);
@@ -178,16 +200,17 @@ void FDCan::Init() {
     mbed_die();
   }
 
-  int standard_index = 0;
-  int extended_index = 0;
+  int standard_index = 0;  // 标准索引。
+  int extended_index = 0;  // 扩展索引。
   std::for_each(
       options.filters.begin, options.filters.end,
+      // filter：滤波。
       [&](const auto& filter) {
         if (filter.action == FilterAction::kDisable) {
           return;
         }
 
-        FDCAN_FilterTypeDef sFilterConfig;
+        FDCAN_FilterTypeDef sFilterConfig;  // s 滤波配置。
         sFilterConfig.IdType = [&]() {
           switch (filter.type) {
             case FilterType::kStandard: return FDCAN_STANDARD_ID;
@@ -223,6 +246,7 @@ void FDCan::Init() {
           }
           mbed_die();
         }();
+        // 掩码。
         const uint32_t mask =
             filter.type == FilterType::kStandard ? 0x7FF : 0x1FFFFFFF;
         sFilterConfig.FilterID1 = filter.id1 & mask;
@@ -235,6 +259,8 @@ void FDCan::Init() {
 
       });
 
+  // map_filter_action：映射滤波动作。
+  // value：处理中的数值。
   auto map_filter_action = [](auto value) {
     switch (value) {
       case FilterAction::kDisable:
@@ -248,6 +274,8 @@ void FDCan::Init() {
     mbed_die();
   };
 
+  // map_remote_action：映射远程帧动作。
+  // value：处理中的数值。
   auto map_remote_action = [](auto value) {
     switch (value) {
       case FilterAction::kDisable:
@@ -298,6 +326,9 @@ void FDCan::Init() {
 }
 
 namespace {
+// 按覆盖选项决定最终使用的布尔值。
+// value：待设置或检查的逻辑值。
+// o：对此布尔选项采用的覆盖策略。
 bool ApplyOverride(bool value, FDCan::Override o) {
   using OV = FDCan::Override;
   switch (o) {
@@ -309,26 +340,34 @@ bool ApplyOverride(bool value, FDCan::Override o) {
 }
 }
 
+// 发送准备好的消息。
+// dest_id：目标标识。
+// data：本次传输使用的数据缓冲区。
+// send_options：发送选项。
 void FDCan::Send(uint32_t dest_id,
                  std::string_view data,
                  const SendOptions& send_options) {
 
   // Abort anything we have started that hasn't finished.
-  if (last_tx_request_) {
+  if (last_tx_request_) { // 取消上一次未完成的发送
     HAL_FDCAN_AbortTxRequest(&hfdcan1_, last_tx_request_);
   }
 
-  FDCAN_TxHeaderTypeDef tx_header;
+  FDCAN_TxHeaderTypeDef tx_header;  // 发送帧头。
   tx_header.Identifier = dest_id;
   tx_header.IdType = ApplyOverride(
       dest_id >= 2048, send_options.extended_id) ?
       FDCAN_EXTENDED_ID : FDCAN_STANDARD_ID;
+
+  // 数据帧还是远程帧
   tx_header.TxFrameType =
       ApplyOverride(options_.remote_frame,
                     send_options.remote_frame) ?
       FDCAN_REMOTE_FRAME : FDCAN_DATA_FRAME;
-  tx_header.DataLength = RoundUpDlc(data.size());
+  tx_header.DataLength = RoundUpDlc(data.size()); // DLC 数据长度
   tx_header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+
+  // 设置 BRS 和 CAN FD 格式
   tx_header.BitRateSwitch =
       ApplyOverride(options_.bitrate_switch,
                     send_options.bitrate_switch) ?
@@ -340,6 +379,7 @@ void FDCan::Send(uint32_t dest_id,
   tx_header.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
   tx_header.MessageMarker = 0;
 
+  // 发送数据
   if (HAL_FDCAN_AddMessageToTxFifoQ(
           &hfdcan1_, &tx_header,
           const_cast<uint8_t*>(
@@ -349,6 +389,9 @@ void FDCan::Send(uint32_t dest_id,
   last_tx_request_ = HAL_FDCAN_GetLatestTxFifoQRequestBuffer(&hfdcan1_);
 }
 
+// 在主循环中推进待处理的工作。
+// header：帧头。
+// data：本次传输使用的数据缓冲区。
 bool FDCan::Poll(FDCAN_RxHeaderTypeDef* header,
                  mjlib::base::string_span data) {
   if (HAL_FDCAN_GetRxMessage(
@@ -360,20 +403,25 @@ bool FDCan::Poll(FDCAN_RxHeaderTypeDef* header,
   return true;
 }
 
+// CAN 总线故障恢复相关的函数
 void FDCan::RecoverBusOff() {
   hfdcan1_.Instance->CCCR &= ~FDCAN_CCCR_INIT;
 }
 
 
+// 读取 FDCAN 当前协议状态
 FDCAN_ProtocolStatusTypeDef FDCan::status() {
   HAL_FDCAN_GetProtocolStatus(&hfdcan1_, &status_result_);
   return status_result_;
 }
 
+// 本模块使用的配置。
 FDCan::Config FDCan::config() const {
   return config_;
 }
 
+// 将 FDCAN 硬件的 DLC 编码转换成实际的数据字节数
+// dlc_code：数据长度码代码。
 int FDCan::ParseDlc(uint32_t dlc_code) {
   if (dlc_code == FDCAN_DLC_BYTES_0) { return 0; }
   if (dlc_code == FDCAN_DLC_BYTES_1) { return 1; }

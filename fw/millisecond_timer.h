@@ -24,9 +24,11 @@ namespace moteus {
 
 class MillisecondTimer {
  public:
-  MillisecondTimer() {
+  // 初始化 MillisecondTimer 实例。
+  MillisecondTimer() { // 1us tick
     TIM_MST_RCC;
 
+    // 当前目标芯片计时配置所需的附加分频值。
     constexpr int kExtraPrescaler =
 #if defined(TARGET_STM32G4)
         1
@@ -59,23 +61,28 @@ class MillisecondTimer {
 # error "unsupported timer"
 #endif
 
-  TimerType read_ms() {
+  TimerType read_ms() { // 读取ms
     return TIM_MST->CNT / 1000;
   }
 
-  TimerType read_us() {
+  TimerType read_us() { // 读取us
     return TIM_MST->CNT;
   }
 
+  // 计算两个微秒时间戳之差，并处理计数回绕。
+  // a：本次时间差计算的被减数。
+  // b：本次时间差计算的减数。
   static TimerType subtract_us(TimerType a, TimerType b) {
     return static_cast<TimerType>(a - b);
   }
 
-  void wait_ms(uint32_t delay_ms) {
+  // delay_ms：延时，单位为毫秒。
+  void wait_ms(uint32_t delay_ms) { // 延迟ms
     wait_us(delay_ms * 1000);
   }
 
-  void wait_us(uint32_t delay_us) {
+  // delay_us：延时，单位为微秒。
+  void wait_us(uint32_t delay_us) { // 延迟us
     while (delay_us > 50000) {
       wait_us_helper(50000);
       delay_us -= 50000;
@@ -83,11 +90,13 @@ class MillisecondTimer {
     wait_us_helper(delay_us);
   }
 
+  // 使用硬件计数器等待指定的微秒数。
+  // delay_us：延时，单位为微秒。
   void wait_us_helper(uint32_t delay_us) {
-    TimerType current = TIM_MST->CNT;
-    TimerType elapsed = 0;
+    TimerType current = TIM_MST->CNT;  // 电流。
+    TimerType elapsed = 0;  // 从操作开始到当前经过的时间。
     while (true) {
-      const TimerType next = TIM_MST->CNT;
+      const TimerType next = TIM_MST->CNT;  // 下一。
       elapsed += static_cast<TimerType>(next - current);
       // We check delay_us + 1 since we don't know where in the
       // current microsecond we started.
@@ -96,6 +105,7 @@ class MillisecondTimer {
     }
   }
 
+  // 更新启动以来的累计毫秒计数。
   void AdvanceMsSinceBoot() {
     ms_count_++;
   }
@@ -103,11 +113,12 @@ class MillisecondTimer {
   // This will wrap at around 50 days of uptime.  It should be used
   // only for operations where is acceptable to have false readings at
   // that frequency.
+  // 返回启动后经过的毫秒数。
   uint32_t ms_since_boot() const { return ms_count_; }
 
  private:
-  TIM_HandleTypeDef handle_ = {};
-  uint32_t ms_count_ = 0;
+  TIM_HandleTypeDef handle_ = {};  // 处理。
+  uint32_t ms_count_ = 0;  // 毫秒计数。
 };
 
 }

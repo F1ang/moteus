@@ -38,6 +38,34 @@ extern "C" {
 /// NOTE: All interrupts are disabled shortly after starting this
 /// function.  Any actions required to safe a moving system should be
 /// taken before calling this.
+// bootloader+app分区
+// 正常启动
+//    │
+//    ▼
+// Application
+//    │
+//    │ 收到固件升级请求
+//    ▼
+// 安全停机
+//    │
+//    ▼
+// MultiplexBootloader
+//    │
+//    ├── 接管 UART
+//    ├── 接收升级命令
+//    ├── 擦除 Application Flash
+//    ├── 写入新固件
+//    └── 完成升级
+//           │
+//           ▼
+//        MCU Reset
+//           │
+//           ▼
+//     新版 Application
+// source_id：引导程序用于通信的源地址。
+// uart：UART 接口或其配置。
+// direction_port：控制半双工链路方向引脚的 GPIO 端口。
+// direction_pin：控制半双工链路收发方向的引脚。
 void MultiplexBootloader(uint8_t source_id,
                          USART_TypeDef* uart,
                          GPIO_TypeDef* direction_port,

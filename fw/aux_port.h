@@ -72,14 +72,28 @@ class AuxPort {
     kDefaultUartSerial,
   };
 
+  // 初始化 AuxPort 实例。
+  // aux_name：辅助端口名称。
+  // icpz_name：icpz 名称。
+  // hw_config：硬件配置。
+  // adc_info：ADC 信息。
+  // persistent_config：负责注册和保存持久化参数。
+  // command_manager：注册并分派诊断命令。
+  // telemetry_manager：注册可供上位机读取的遥测数据。
+  // tunnel_stream：透传数据流。
+  // timer：提供时基的定时器。
+  // spi_default：SPI 默认。
+  // uart_default：UART 默认。
+  // dma_channels：DMA 通道。
+  // expander：扩展器。
   AuxPort(const char* aux_name,
           const char* icpz_name,
-          const aux::AuxHardwareConfig& hw_config,
+          const aux::AuxHardwareConfig& hw_config, /* 当前板卡的硬件引脚映射 */
           AuxADC::AuxInfo* adc_info,
           mjlib::micro::PersistentConfig* persistent_config,
           mjlib::micro::CommandManager* command_manager,
-          mjlib::micro::TelemetryManager* telemetry_manager,
-          mjlib::micro::AsyncStream* tunnel_stream,
+          mjlib::micro::TelemetryManager* telemetry_manager,/* 注册遥测数据 */
+          mjlib::micro::AsyncStream* tunnel_stream,/* UART 数据隧道 */
           MillisecondTimer* timer,
           SpiDefault spi_default,
           UartDefault uart_default,
@@ -87,6 +101,8 @@ class AuxPort {
           Fxl6408* expander = nullptr)
       : pin_count_(std::max_element(
                        hw_config.pins.begin(), hw_config.pins.end(),
+                       // a：排序比较的左侧元素。
+                       // b：排序比较的右侧元素。
                        [](const auto& a, const auto& b) {
                          return a.number < b.number; })->number + 1),
         tunnel_stream_(tunnel_stream),
@@ -97,6 +113,8 @@ class AuxPort {
         expander_(expander),
         spi_default_(spi_default),
         uart_default_(uart_default) {
+
+    /* 当配置发生更新时，调用 HandleConfigUpdate() */
     persistent_config->Register(aux_name, &config_,
                                 std::bind(&AuxPort::HandleConfigUpdate, this));
     telemetry_manager->Register(aux_name, &status_);
@@ -112,6 +130,7 @@ class AuxPort {
                             std::placeholders::_1, std::placeholders::_2));
 
     MJ_ASSERT(i2c_state_.size() == config_.i2c.devices.size());
+    // 当前配置或访问的硬件引脚。
     for (const auto& pin : hw_config_.pins) {
       if (pin.adc_num >= AuxADC::kMaxAdcs) {
         mbed_die();
@@ -130,9 +149,11 @@ class AuxPort {
     StartTunnelRead();
   }
 
+  // 遍历开始采样任务（配置阶段决定采样任务，运行阶段只执行采样任务）
   void ISR_MaybeStartSample() MOTEUS_CCM_ATTRIBUTE {
+    // 当前遍历位置的索引。
     for (size_t i = 0;; i++) {
-      const auto this_type = start_sample_types_[i];
+      const auto this_type = start_sample_types_[i];  // 当前类型。
       switch (this_type) {
         case SampleType::kAs5047: {
           as5047_->StartSample();
@@ -156,11 +177,13 @@ class AuxPort {
     }
   }
 
+  // 在采样完成时取回本周期的读数。
   void ISR_MaybeFinishSample() MOTEUS_CCM_ATTRIBUTE {
     if (!any_isr_enabled_) { return; }
 
+    // 当前遍历位置的索引。
     for (size_t i = 0;; i++) {
-      const auto this_type = finish_sample_types_[i];
+      const auto this_type = finish_sample_types_[i];  // 当前类型。
       switch (this_type) {
         case SampleType::kAs5047: {
           status_.spi.active = true;
@@ -176,7 +199,7 @@ class AuxPort {
         }
         case SampleType::kIcPz: {
           ic_pz_->ISR_MaybeFinishSample();
-          const auto& status = ic_pz_->status();
+          const auto& status = ic_pz_->status();  // 供调用方读取或更新的运行状态。
           if (status.active) {
             status_.spi.active = true;
             status_.spi.value = status.value;
@@ -192,6 +215,7 @@ class AuxPort {
           break;
         }
         case SampleType::kGpio: {
+          // 当前遍历位置的索引。
           for (size_t i = 0; i < pin_count_; i++) {
             if (config_.pins[i].mode == aux::Pin::Mode::kDigitalInput) {
               status_.pins[i] = digital_inputs_[i]->read() ? true : false;
@@ -204,6 +228,7 @@ class AuxPort {
           break;
         }
         case SampleType::kHall: {
+          // 原始位。
           const uint8_t raw_bits =
               ((halla_->read() ? 1 : 0) << 0) |
               ((hallb_->read() ? 1 : 0) << 1) |
@@ -254,6 +279,7 @@ class AuxPort {
     }
   }
 
+  // 在中断中推进辅助端口的 I2C 采样状态。
   void ISR_I2C_Update() {
     if (!i2c_startup_complete_) {
       if (timer_->read_ms() > config_.i2c_startup_delay_ms) {
@@ -265,12 +291,13 @@ class AuxPort {
 
     i2c_->Poll();
 
-    const auto read_status = i2c_->CheckRead();
+    const auto read_status = i2c_->CheckRead();  // 读取状态。
 
     if (read_status != Stm32I2c::ReadStatus::kNoStatus) {
+      // 遍历 status_.i2c.devices 的元素索引。
       for (size_t i = 0; i < status_.i2c.devices.size(); i++) {
-        auto& state = i2c_state_[i];
-        auto& status = status_.i2c.devices[i];
+        auto& state = i2c_state_[i];  // 本次操作读取或更新的运行状态。
+        auto& status = status_.i2c.devices[i];  // 供调用方读取或更新的运行状态。
 
         if (!state.pending) { continue; }
 
@@ -287,9 +314,11 @@ class AuxPort {
   }
 
   // Call this after AuxADC::ISR_EndSample() has completed.
+  // 在中断中将模拟输入的采样结果写入通道状态。
   void ISR_EndAnalogSample() MOTEUS_CCM_ATTRIBUTE {
     if (!any_adc_) { return; }
 
+    // 当前遍历位置的索引。
     for (size_t i = 0; i < pin_count_; i++) {
       if (analog_input_active_[i]) {
         status_.analog_inputs[i] =
@@ -297,16 +326,18 @@ class AuxPort {
       }
     }
 
+    // 正弦余弦编码器
     if (config_.sine_cosine.enabled) {
       status_.sine_cosine.active = true;
-      const auto& config = config_.sine_cosine;
-      const auto s = adc_info_.value[sine_pin_];
-      const auto c = adc_info_.value[cosine_pin_];
+      const auto& config = config_.sine_cosine;  // 本模块使用的配置。
+      const auto s = adc_info_.value[sine_pin_];  // 正弦输入引脚的 ADC 读数。
+      const auto c = adc_info_.value[cosine_pin_];  // 余弦输入引脚的 ADC 读数。
       status_.sine_cosine.sine_raw = s;
       status_.sine_cosine.cosine_raw = c;
+      // 处理中的数值。
       const auto value = std::min<int32_t>(
           65535,
-          std::max<int32_t>(
+          std::max<int32_t>( // 反正切计算角度
               0,
               static_cast<int32_t>(
                   65536.0f / k2Pi *
@@ -320,7 +351,8 @@ class AuxPort {
     }
   }
 
-  void PollMillisecond() {
+  // 后台任务
+  void PollMillisecond() { // 传感器延迟初始化
     if (!as5047_ && as5047_options_) {
       // We can only start sampling the as5047 after 10ms have passed
       // since boot.
@@ -376,7 +408,7 @@ class AuxPort {
     }
   }
 
-  void Poll() {
+  void Poll() { // UART Tunnel 数据转发
     if (tunnel_polling_enabled_) {
       if (tunnel_write_outstanding_) {
         if (uart_->is_dma_write_finished()) {
@@ -388,6 +420,7 @@ class AuxPort {
       if (uart_->read_bytes_remaining() != sizeof(tunnel_write_buf_1_) &&
           !stream_write_outstanding_) {
         uart_->finish_dma_read();
+        // 字节读取。
         const auto bytes_read =
             sizeof(tunnel_write_buf_1_) - uart_->read_bytes_remaining();
         stream_write_outstanding_ = true;
@@ -404,7 +437,10 @@ class AuxPort {
   }
 
 
+  // 写入数字输出。
+  // value：处理中的数值。
   void WriteDigitalOut(uint32_t value) {
+    // 当前遍历位置的索引。
     for (size_t i = 0; i < pin_count_; i++) {
       if (config_.pins[i].mode == aux::Pin::Mode::kDigitalOutput) {
         status_.pins[i] = (value & (1 << i)) ? true : false;
@@ -412,11 +448,15 @@ class AuxPort {
     }
   }
 
+  // 将目标 PWM 数值保存到 status_.pwm
+  // pin：当前配置或访问的硬件引脚。
+  // value：处理中的数值。
   void WritePwmOut(int pin, float value) {
     pin = std::max<int>(0, std::min<int>(pin_count_ - 1, pin));
     status_.pwm[pin] = std::max(0.0f, std::min(1.0f, value));
   }
 
+  // 返回调试 UART。
   USART_TypeDef* debug_uart() const {
     if (config_.uart.mode == aux::UartEncoder::Config::kDebug) {
       return uart_->uart();
@@ -424,15 +464,20 @@ class AuxPort {
     return nullptr;
   }
 
+  // 供调用方读取或更新的运行状态。
   Status* status() { return &status_; }
+  // 本模块使用的配置。
   const Config* config() const { return &config_; }
 
   // Returns the UART micro server if kSerial mode is configured, nullptr otherwise.
+  // UART 微型服务。
   UartFdcanusbMicroServer* uart_micro_server() {
     return uart_micro_server_ ? &*uart_micro_server_ : nullptr;
   }
 
   // Set callback to be notified when uart_micro_server changes.
+  // 注册串口通信服务切换时的通知回调。
+  // callback：操作完成或事件发生时调用的回调。
   void SetUartServerChangedCallback(UartServerChangedCallback callback) {
     uart_server_changed_callback_ = callback;
   }
@@ -461,34 +506,38 @@ class AuxPort {
     kLastEntry,
   };
 
+  // 解析外部发来的 Aux 命令
+  // message：消息。
+  // response：响应。
   void HandleCommand(const std::string_view& message,
                      const mjlib::micro::CommandManager::Response& response) {
-    mjlib::base::Tokenizer tokenizer(message, " ");
-    const auto cmd_text = tokenizer.next();
+    mjlib::base::Tokenizer tokenizer(message, " ");  // 命令分词器。
+    const auto cmd_text = tokenizer.next();  // 指令文本。
 
-    if (cmd_text == "out") {
-      const auto value_str = tokenizer.next();
+    if (cmd_text == "out") { // 设置 GPIO 输出
+      const auto value_str = tokenizer.next();  // 数值字符串。
       if (value_str.empty()) {
         WriteMessage(response, "ERR missing gpio value\r\n");
         return;
       }
 
-      const auto value = std::strtol(value_str.data(), nullptr, 0);
+      const auto value = std::strtol(value_str.data(), nullptr, 0);  // 处理中的数值。
 
       WriteDigitalOut(value);
       WriteOk(response);
       return;
     }
 
-    if (cmd_text == "pwm") {
-      const auto pin_str = tokenizer.next();
-      const auto maybe_value = Strtof(tokenizer.next());
+    if (cmd_text == "pwm") { // 设置 PWM 输出
+      const auto pin_str = tokenizer.next();  // 引脚字符串。
+      const auto maybe_value = Strtof(tokenizer.next());  // 解析或查找得到的可选数值。
       if (pin_str.empty() ||
           !maybe_value) {
         WriteMessage(response, "ERR missing pin or value\r\n");
         return;
       }
 
+      // 提取引脚编号和 PWM 数值
       const auto pin = std::strtol(pin_str.data(), nullptr, 0);
       WritePwmOut(pin, *maybe_value);
 
@@ -496,13 +545,13 @@ class AuxPort {
       return;
     }
 
-    if (cmd_text == "ic-extra") {
+    if (cmd_text == "ic-extra") { // 设置 iC-PZ 额外读取位
       if (!ic_pz_) {
         WriteMessage(response, "ERR no iC-PZ setup\r\n");
         return;
       }
 
-      const auto cmd_str = tokenizer.next();
+      const auto cmd_str = tokenizer.next();  // 指令字符串。
       if (cmd_str.empty()) {
         WriteMessage(response, "ERR missing bitfield\r\n");
         return;
@@ -513,19 +562,19 @@ class AuxPort {
       WriteOk(response);
       return;
     }
-    if (cmd_text == "ic-cmd") {
+    if (cmd_text == "ic-cmd") { // 向 iC-PZ 发送命令
       if (!ic_pz_) {
         WriteMessage(response, "ERR no iC-PZ setup\r\n");
         return;
       }
 
-      const auto cmd_str = tokenizer.next();
+      const auto cmd_str = tokenizer.next();  // 指令字符串。
       if (cmd_str.empty()) {
         WriteMessage(response, "ERR missing cmd\r\n");
         return;
       }
 
-      const uint8_t cmd = ParseHexByte(cmd_str.data());
+      const uint8_t cmd = ParseHexByte(cmd_str.data());  // 待解析或执行的命令。
 
       ic_pz_->StartCommand(cmd);
 
@@ -533,28 +582,29 @@ class AuxPort {
       return;
     }
 
-    if (cmd_text == "ic-wr") {
+    if (cmd_text == "ic-wr") { // 写入 iC-PZ 寄存器
       if (!ic_pz_) {
         WriteMessage(response, "ERR no iC-PZ setup\r\n");
         return;
       }
 
-      const auto reg_str = tokenizer.next();
-      const auto data_str = tokenizer.next();
+      const auto reg_str = tokenizer.next();  // 寄存器字符串。
+      const auto data_str = tokenizer.next();  // 数据字符串。
       if (reg_str.empty() || data_str.empty()) {
         WriteMessage(response, "ERR missing reg/data\r\n");
         return;
       }
 
-      const auto reg = ParseHexByte(reg_str.data());
+      const auto reg = ParseHexByte(reg_str.data());  // 访问的寄存器地址或编号。
       if (reg < 0) {
         WriteMessage(response, "ERR invalid reg\r\n");
         return;
       }
-      uint8_t data[16] = {};
-      int bytes = 0;
+      uint8_t data[16] = {};  // 供当前操作读取或更新的数据。
+      int bytes = 0;  // 字节。
+      // 遍历 data_str 的元素索引。
       for (size_t i = 0; i < data_str.size(); i += 2) {
-        const int value = ParseHexByte(&data_str[i]);
+        const int value = ParseHexByte(&data_str[i]);  // 处理中的数值。
         if (value < 0) {
           WriteMessage(response, "ERR invalid data\r\n");
           return;
@@ -573,28 +623,29 @@ class AuxPort {
       return;
     }
 
-    if (cmd_text == "ic-rd") {
+    if (cmd_text == "ic-rd") { // 读取 iC-PZ 寄存器
       if (!ic_pz_) {
         WriteMessage(response, "ERR no iC-PZ setup\r\n");
         return;
       }
 
-      const auto reg_str = tokenizer.next();
-      const auto size_str = tokenizer.next();
+      const auto reg_str = tokenizer.next();  // 寄存器字符串。
+      const auto size_str = tokenizer.next();  // 大小字符串。
       if (reg_str.empty()) {
         WriteMessage(response, "ERR missing reg\r\n");
         return;
       }
 
-      const auto reg = ParseHexByte(reg_str.data());
+      const auto reg = ParseHexByte(reg_str.data());  // 访问的寄存器地址或编号。
       if (reg < 0) {
         WriteMessage(response, "ERR invalid reg\r\n");
         return;
       }
 
+      // 本次操作涉及的数据长度。
       const auto size =
           size_str.empty() ? 1 : std::strtol(size_str.data(), nullptr, 0);
-      uint8_t data[16] = {};
+      uint8_t data[16] = {};  // 供当前操作读取或更新的数据。
       if (size >= static_cast<int>(sizeof(data))) {
         WriteMessage(response, "ERR too much data\r\n");
         return;
@@ -603,11 +654,13 @@ class AuxPort {
       ic_pz_->ReadRegisters(reg, mjlib::base::string_span(
                                 reinterpret_cast<char*>(&data[0]), size));
 
-      ssize_t pos = 0;
+      ssize_t pos = 0;  // 位置。
+      // 格式串。
       auto fmt =
           [&](auto ...args) {
             pos += snprintf(&emit_line_[pos], sizeof(emit_line_) - pos, args...);
           };
+      // 当前遍历位置的索引。
       for (int i = 0; i < size; i++) {
         fmt("%02X", data[i]);
       }
@@ -619,36 +672,43 @@ class AuxPort {
     WriteMessage(response, "ERR unknown aux cmd\r\n");
   }
 
+  // 写入成功。
+  // response：响应。
   void WriteOk(const mjlib::micro::CommandManager::Response& response) {
     WriteMessage(response, "OK\r\n");
   }
 
+  // 写入消息。
+  // response：响应。
+  // message：消息。
   void WriteMessage(const mjlib::micro::CommandManager::Response& response,
                     const std::string_view& message) {
     AsyncWrite(*response.stream, message, response.callback);
   }
 
 
-  static constexpr uint8_t AS5048_REG_AGC = 0xFA;
-  static constexpr uint8_t AS5048_REG_DIAG = 0xFB;
-  static constexpr uint8_t AS5048_REG_MAG_HIGH = 0xFC;
-  static constexpr uint8_t AS5048_REG_MAG_LOW = 0xFD;
-  static constexpr uint8_t AS5048_REG_ANGLE_HIGH = 0xFE;
-  static constexpr uint8_t AS5048_REG_ANGLE_LOW = 0xFF;
+  static constexpr uint8_t AS5048_REG_AGC = 0xFA;  // AS5048 寄存器自动增益。
+  static constexpr uint8_t AS5048_REG_DIAG = 0xFB;  // AS5048 寄存器诊断。
+  static constexpr uint8_t AS5048_REG_MAG_HIGH = 0xFC;  // AS5048 寄存器磁场强度高。
+  static constexpr uint8_t AS5048_REG_MAG_LOW = 0xFD;  // AS5048 寄存器磁场强度低。
+  static constexpr uint8_t AS5048_REG_ANGLE_HIGH = 0xFE;  // AS5048 寄存器角度高。
+  static constexpr uint8_t AS5048_REG_ANGLE_LOW = 0xFF;  // AS5048 寄存器角度低。
 
-  static constexpr uint8_t AS5600_REG_CONF = 0x07;
-  static constexpr uint8_t AS5600_REG_STATUS = 0x0B;
-  static constexpr uint8_t AS5600_REG_RAW_ANGLE_HIGH = 0x0C;
-  static constexpr uint8_t AS5600_REG_RAW_ANGLE_LOW = 0x0D;
-  static constexpr uint8_t AS5600_REG_ANGLE_HIGH = 0x0E;
-  static constexpr uint8_t AS5600_REG_ANGLE_LOW = 0x0F;
-  static constexpr uint8_t AS5600_REG_AGC = 0x1A;
-  static constexpr uint8_t AS5600_REG_MAG_HIGH = 0x1B;
-  static constexpr uint8_t AS5600_REG_MAG_LOW = 0x1C;
+  static constexpr uint8_t AS5600_REG_CONF = 0x07;  // AS5600 寄存器配置。
+  static constexpr uint8_t AS5600_REG_STATUS = 0x0B;  // AS5600 寄存器状态。
+  static constexpr uint8_t AS5600_REG_RAW_ANGLE_HIGH = 0x0C;  // AS5600 寄存器原始角度高。
+  static constexpr uint8_t AS5600_REG_RAW_ANGLE_LOW = 0x0D;  // AS5600 寄存器原始角度低。
+  static constexpr uint8_t AS5600_REG_ANGLE_HIGH = 0x0E;  // AS5600 寄存器角度高。
+  static constexpr uint8_t AS5600_REG_ANGLE_LOW = 0x0F;  // AS5600 寄存器角度低。
+  static constexpr uint8_t AS5600_REG_AGC = 0x1A;  // AS5600 寄存器自动增益。
+  static constexpr uint8_t AS5600_REG_MAG_HIGH = 0x1B;  // AS5600 寄存器磁场强度高。
+  static constexpr uint8_t AS5600_REG_MAG_LOW = 0x1C;  // AS5600 寄存器磁场强度低。
 
+  // 在中断中解析 I2C。
+  // index：索引，用于选择当前元素或通道。
   void ISR_ParseI2c(size_t index) {
-    const auto& config = config_.i2c.devices[index];
-    auto& status = status_.i2c.devices[index];
+    const auto& config = config_.i2c.devices[index];  // 本模块使用的配置。
+    auto& status = status_.i2c.devices[index];  // 供调用方读取或更新的运行状态。
 
     using DC = aux::I2C::DeviceConfig;
     switch (config.type) {
@@ -668,6 +728,8 @@ class AuxPort {
     }
   }
 
+  // 在中断中解析 As5048。
+  // status：供调用方读取或更新的运行状态。
   void ISR_ParseAs5048(aux::I2C::DeviceStatus* status) {
     status->active = i2c_startup_complete_;
 
@@ -683,6 +745,8 @@ class AuxPort {
         (encoder_raw_data_[3] << 2);
   }
 
+  // 在中断中解析 As5600。
+  // status：供调用方读取或更新的运行状态。
   void ISR_ParseAs5600(aux::I2C::DeviceStatus* status) {
     status->active = i2c_startup_complete_;
 
@@ -696,20 +760,22 @@ class AuxPort {
     status->ams_mag = 0;
   }
 
+  // I2C 编码器读取
   void ISR_PollI2c() {
     using DC = aux::I2C::DeviceConfig;
 
     // If our peripheral is currently busy, nothing we can do.
     if (i2c_->busy()) { return; }
 
-    const auto now_us = timer_->read_us();
+    const auto now_us = timer_->read_us();  // 当前计时器的微秒时间戳。
 
+    // 遍历 i2c_state_ 的元素索引。
     for (size_t i = 0; i < i2c_state_.size(); i++) {
-      const auto& config = config_.i2c.devices[i];
+      const auto& config = config_.i2c.devices[i];  // 本模块使用的配置。
 
       if (config.type == DC::kNone) { continue; }
 
-      auto& state = i2c_state_[i];
+      auto& state = i2c_state_[i];  // 本次操作读取或更新的运行状态。
 
       if (!state.initialized) {
         switch (config.type) {
@@ -745,6 +811,7 @@ class AuxPort {
         return;
       }
 
+      // 距上次操作经过的微秒数。
       const auto delta_us =
           timer_->subtract_us(now_us, state.last_poll_us);
 
@@ -774,7 +841,11 @@ class AuxPort {
     }
   }
 
+  // size：本次操作涉及的数据长度。
   template <size_t size>
+  // 启动 I2C 读取。
+  // address：被访问的目标地址。
+  // reg：访问的寄存器地址或编号。
   void StartI2cRead(uint8_t address, uint8_t reg) {
     static_assert(sizeof(encoder_raw_data_) >= size);
     i2c_->StartReadMemory(address, reg,
@@ -783,14 +854,20 @@ class AuxPort {
                               size));
   }
 
+  // 启动透传读取。
   void StartTunnelRead() {
     tunnel_stream_->AsyncReadSome(
         tunnel_read_buf_,
+        // error：记录本次操作的错误状态。
+        // size：本次操作涉及的数据长度。
         [this](const auto& error, const auto size) {
           HandleTunnelRead(error, size);
         });
   }
 
+  // 处理透传读取事件。
+  // ec：异步操作返回的错误码。
+  // size：本次操作涉及的数据长度。
   void HandleTunnelRead(const mjlib::micro::error_code& ec,
                         std::ptrdiff_t size) {
     if (!ec &&
@@ -813,22 +890,26 @@ class AuxPort {
   // half-duplex: the transmit driver must be released after each command
   // so the encoder can drive its reply onto the shared pair.  4-wire
   // RS422 encoders (e.g. the AksIM-2) keep the driver enabled statically.
+  // 判断当前串口配置是否使用半双工收发。
+  // mode：模式。
   static bool IsHalfDuplexUart(aux::UartEncoder::Config::Mode mode) {
     return mode == aux::UartEncoder::Config::kCuiAmt21;
   }
 
-  void HandleConfigUpdate() {
+  void HandleConfigUpdate() { /* 根据当前配置，重新初始化 Aux 接口的硬件资源 */
     // Disable our ISR before changing any config.
-    any_isr_enabled_ = false;
+    any_isr_enabled_ = false; /* 关闭中断采样 */
 
     // Flush any staged expander changes when we leave this function,
     // regardless of which return path we take.
+    // 应用导通退出。
     struct ExpanderApplyOnExit {
-      Fxl6408* expander;
+      Fxl6408* expander;  // 扩展器。
+      // 结束 ExpanderApplyOnExit 实例的生命周期。
       ~ExpanderApplyOnExit() { if (expander) { expander->Apply(); } }
     } apply_on_exit{expander_};
 
-    const auto old_epoch = status_.epoch;
+    const auto old_epoch = status_.epoch; // 清空原来的状态
 
     status_ = {};
 
@@ -841,7 +922,7 @@ class AuxPort {
     if (hw_config_.options.i2c_pullup != NC) {
       // Construct, then destroy a DigitalInput to get the pin to be
       // tri-stated again.
-      DigitalIn din(hw_config_.options.i2c_pullup);
+      DigitalIn din(hw_config_.options.i2c_pullup);  // 数字输入。
     }
     if (expander_ && hw_config_.options.i2c_pullup_expander_bit >= 0) {
       // The expander pullup bit drives a PFET gate and is active low.
@@ -856,6 +937,7 @@ class AuxPort {
     }
     i2c_state_ = {};
 
+    // 销毁之前创建的硬件对象
     as5047_.reset();
     as5047_options_.reset();
     ma732_.reset();
@@ -864,11 +946,14 @@ class AuxPort {
     cui_amt22_.reset();
     cui_amt22_options_.reset();
 
-    bool updated_any_isr = false;
+    bool updated_any_isr = false;  // 已更新任一中断。
 
+    // 输入。
     for (auto& in : digital_inputs_) { in.reset(); }
+    // 输出。
     for (auto& out : digital_outputs_) { out.reset(); }
     pwm_timer_set_.reset();
+    // PWM 接口或其配置。
     for (auto& pwm : pwm_) { pwm.reset(); }
     halla_.reset();
     hallb_.reset();
@@ -889,6 +974,7 @@ class AuxPort {
     uart_.reset();
     uart_micro_server_.reset();
 
+    // 清空采样任务
     start_sample_types_ = {};
     finish_sample_types_ = {};
 
@@ -906,12 +992,14 @@ class AuxPort {
     aksim2_.reset();
     cui_amt21_.reset();
 
+    // 配置。
     for (auto& cfg : adc_info_.config) {
       cfg.adc_num = -1;
       cfg.channel = -1;
     }
 
     any_adc_ = false;
+    // 处理中的数值。
     for (auto& value : analog_input_active_) {
       value = false;
     }
@@ -919,10 +1007,12 @@ class AuxPort {
     sine_pin_ = -1;
     cosine_pin_ = -1;
 
+    // 设备。
     for (auto& device : config_.i2c.devices) {
       device.poll_rate_us = std::max<int32_t>(100, device.poll_rate_us);
     }
 
+    // 恢复引脚默认状态
     for (auto& pin : hw_config_.pins) {
       if (pin.mbed == NC) { continue; }
       pin_function(pin.mbed, STM_MODE_ANALOG);
@@ -968,6 +1058,7 @@ class AuxPort {
     }
 
     // Any remaining pins that are set to board default, flip them to NC.
+    // 当前配置或访问的硬件引脚。
     for (auto& pin : config_.pins) {
       if (pin.mode == aux::Pin::Mode::kBoardDefault) {
         pin.mode = aux::Pin::Mode::kNC;
@@ -977,8 +1068,10 @@ class AuxPort {
     ////////////////////////////////////////////
     // Validate our config, one option at a time.
 
+    // 任一 i2c。
     const bool any_i2c =
         [&]() {
+          // 设备。
           for (const auto& device : config_.i2c.devices) {
             if (device.type != aux::I2C::DeviceConfig::kNone) {
               return true;
@@ -987,24 +1080,28 @@ class AuxPort {
           return false;
         }();
 
+    // I2C 初始化
     if (any_i2c) {
-      PinName sda = NC;
-      PinName scl = NC;
+      PinName sda = NC;  // SDA 引脚。
+      PinName scl = NC;  // SCL 引脚。
       // The per-pin pull configuration for whichever connector pins map
       // to SDA and SCL, applied as the STM32 internal pull below.
-      aux::Pin::Pull sda_pull = aux::Pin::kNone;
-      aux::Pin::Pull scl_pull = aux::Pin::kNone;
+      aux::Pin::Pull sda_pull = aux::Pin::kNone;  // SDA 上下拉。
+      aux::Pin::Pull scl_pull = aux::Pin::kNone;  // SCL 上下拉。
+      // 当前遍历位置的索引。
       for (size_t i = 0; i < pin_count_; i++) {
         if (config_.pins[i].mode != aux::Pin::Mode::kI2C) { continue; }
 
+        // 当前配置或访问的硬件引脚。
         for (const auto& pin : hw_config_.pins) {
           if (pin.number != static_cast<int>(i)) { continue; }
           if (!pin.i2c) { continue; }
 
-          const auto int_i2c = reinterpret_cast<uint32_t>(pin.i2c);
+          const auto int_i2c = reinterpret_cast<uint32_t>(pin.i2c);  // 整数 i2c。
 
+          // 复用功能。
           for (uint32_t alt : {0, 0x100, 0x200, 0x300, 0x400}) {
-            const PinName mbed_pin = static_cast<PinName>(pin.mbed | alt);
+            const PinName mbed_pin = static_cast<PinName>(pin.mbed | alt);  // mbed 引脚。
             if (pinmap_find_peripheral(mbed_pin, PinMap_I2C_SCL) == int_i2c) {
               scl = mbed_pin;
               scl_pull = config_.pins[i].pull;
@@ -1025,7 +1122,8 @@ class AuxPort {
         return;
       }
 
-      const int pullup_bit = hw_config_.options.i2c_pullup_expander_bit;
+      const int pullup_bit = hw_config_.options.i2c_pullup_expander_bit;  // 上拉位。
+      // 是否具有上拉硬件。
       const bool has_pullup_hw =
           (hw_config_.options.i2c_pullup != NC) ||
           (expander_ != nullptr && pullup_bit >= 0);
@@ -1046,7 +1144,7 @@ class AuxPort {
 
       i2c_.emplace(
           [&]() {
-            Stm32I2c::Options options;
+            Stm32I2c::Options options;  // 初始化或执行本操作时采用的选项。
             options.sda = sda;
             options.scl = scl;
             options.frequency = config_.i2c.i2c_hz;
@@ -1085,7 +1183,9 @@ class AuxPort {
     }
 
     // Default to the onboard encoder for SPI.
+    // SPI初始化
     if (config_.spi.mode != aux::Spi::Config::kDisabled) {
+      // 解析或查找得到的可选 SPI。
       const auto maybe_spi = aux::FindSpiOption(
           config_.pins, pin_count_, hw_config_,
           ((config_.spi.mode == aux::Spi::Config::kOnboardAs5047 ||
@@ -1095,12 +1195,13 @@ class AuxPort {
         status_.error = aux::AuxError::kSpiPinError;
         return;
       }
+      // SPI 片选引脚。
       const PinName spi_cs_pin =
           (config_.spi.mode == aux::Spi::Config::kOnboardAs5047 ||
            config_.spi.mode == aux::Spi::Config::kOnboardMa600) ?
           g_hw_pins.as5047_cs : maybe_spi->cs;
 
-      Stm32Spi::Options spi_options;
+      Stm32Spi::Options spi_options;  // SPI 选项。
       spi_options.frequency = config_.spi.rate_hz;
       spi_options.cs = spi_cs_pin;
       spi_options.mosi = maybe_spi->mosi;
@@ -1110,14 +1211,14 @@ class AuxPort {
       switch (config_.spi.mode) {
         case aux::Spi::Config::kAs5047:
         case aux::Spi::Config::kOnboardAs5047: {
-          AS5047::Options options = spi_options;
+          AS5047::Options options = spi_options;  // 初始化或执行本操作时采用的选项。
           options.timeout = 200;
           as5047_options_ = options;
 
           break;
         }
         case aux::Spi::Config::kCuiAmt22: {
-          CuiAmt22::Options options = spi_options;
+          CuiAmt22::Options options = spi_options;  // 初始化或执行本操作时采用的选项。
           // The max limit is 2Mbps per the datasheet.  The minimum limit is set to ensure
           // there is sufficient setup time between each of:
           // Tclk: CS_low -> SPI: 2.5us
@@ -1133,7 +1234,7 @@ class AuxPort {
           break;
         }
         case aux::Spi::Config::kIcPz: {
-          IcPz::Options options{spi_options};
+          IcPz::Options options{spi_options};  // 初始化或执行本操作时采用的选项。
           options.timeout = 2000;
           options.rx_dma = dma_channels_[0];
           options.tx_dma = dma_channels_[1];
@@ -1141,7 +1242,7 @@ class AuxPort {
           break;
         }
         case aux::Spi::Config::kOrbis: {
-          Orbis::Options options{spi_options};
+          Orbis::Options options{spi_options};  // 初始化或执行本操作时采用的选项。
           // Orbis recommends 1-2 MHz clock frequency
           if (options.frequency > 2000000) { options.frequency = 2000000; }
           if (options.frequency < 500000) { options.frequency = 500000; }
@@ -1152,7 +1253,7 @@ class AuxPort {
           break;
         }
         case aux::Spi::Config::kMa732: {
-          MA732::Options options = spi_options;
+          MA732::Options options = spi_options;  // 初始化或执行本操作时采用的选项。
           options.filter_us = config_.spi.filter_us;
           options.bct = config_.spi.bct;
           options.model = MA732::kMa732;
@@ -1167,7 +1268,7 @@ class AuxPort {
         }
         case aux::Spi::Config::kMa600:
         case aux::Spi::Config::kOnboardMa600: {
-          MA732::Options options = spi_options;
+          MA732::Options options = spi_options;  // 初始化或执行本操作时采用的选项。
           options.filter_us = config_.spi.filter_us;
           options.bct = config_.spi.bct;
           options.model = MA732::kMa600;
@@ -1191,19 +1292,24 @@ class AuxPort {
       updated_any_isr = true;
     }
 
+    // Hall 初始化
     if (config_.hall.enabled) {
       // We need exactly 3 hall sensors.
-      int count = 0;
+      int count = 0;  // 正在累计或遍历的数量。
+      // 当前遍历位置的索引。
       for (size_t i = 0; i < pin_count_; i++) {
         if (config_.pins[i].mode == aux::Pin::Mode::kHall) { count++; }
       }
       if (count != 3) {
         status_.error = aux::AuxError::kHallPinError;
       }
+      // 当前遍历位置的索引。
       for (size_t i = 0; i < pin_count_; i++) {
-        const auto cfg = config_.pins[i];
+        const auto cfg = config_.pins[i];  // 配置。
         if (cfg.mode != aux::Pin::Mode::kHall) { continue; }
+        // mbed 对应的数据。
         const auto mbed = [&]() {
+            // 当前配置或访问的硬件引脚。
             for (const auto& pin : hw_config_.pins) {
               if (pin.number == static_cast<int>(i)) { return pin.mbed; }
             }
@@ -1225,7 +1331,8 @@ class AuxPort {
       // (active high).  Only present on some ports (e.g. aux2 on the
       // moteus-r5); requesting it where there is no such hardware is a
       // configuration error.
-      const int hall_filter_bit = hw_config_.options.hall_filter_expander_bit;
+      const int hall_filter_bit = hw_config_.options.hall_filter_expander_bit;  // 霍尔滤波位。
+      // 是否具有霍尔滤波硬件。
       const bool has_hall_filter_hw =
           (expander_ != nullptr && hall_filter_bit >= 0);
       if (config_.hall.filt && !has_hall_filter_hw) {
@@ -1238,6 +1345,7 @@ class AuxPort {
       }
     }
 
+    // AB 相编码器初始化
     if (config_.quadrature.enabled) {
       quad_.emplace(config_.quadrature, &status_.quadrature,
                     config_.pins, pin_count_, hw_config_);
@@ -1275,8 +1383,9 @@ class AuxPort {
 
     if (config_.sine_cosine.enabled) {
       // We need exactly 1 each of a kSine and a kCosine.
+      // 当前遍历位置的索引。
       for (size_t i = 0; i < pin_count_; i++) {
-        const auto cfg = config_.pins[i];
+        const auto cfg = config_.pins[i];  // 配置。
         if (cfg.mode == aux::Pin::Mode::kSine) {
           if (sine_pin_ != -1) {
             status_.error = aux::AuxError::kSineCosinePinError;
@@ -1310,12 +1419,13 @@ class AuxPort {
       // released after every command by the UART's transmission-complete
       // interrupt, so leave it de-asserted here and let the UART own it.
       // Full-duplex RS422 and BiSS-C clock output keep it asserted.
-      const bool half_duplex = IsHalfDuplexUart(config_.uart.mode);
+      const bool half_duplex = IsHalfDuplexUart(config_.uart.mode);  // 半双工。
       if (rs422_de_) { rs422_de_->write(config_.rs422 && !half_duplex); }
       if (rs422_re_) { rs422_re_->write(!config_.rs422); }
     }
 
     if (config_.uart.mode != aux::UartEncoder::Config::kDisabled) {
+      // 解析或查找得到的可选 UART。
       const auto maybe_uart = aux::FindUartOption(
           config_.pins, pin_count_, hw_config_);
       if (!maybe_uart) {
@@ -1323,9 +1433,10 @@ class AuxPort {
         return;
       }
 
+      // UART 初始化
       uart_.emplace(
           [&]() {
-            Stm32G4DmaUart::Options options;
+            Stm32G4DmaUart::Options options;  // 初始化或执行本操作时采用的选项。
             options.rx = maybe_uart->rx;
             options.tx = maybe_uart->tx;
             options.baud_rate = config_.uart.baud_rate;
@@ -1378,9 +1489,12 @@ class AuxPort {
       updated_any_isr = true;
     }
 
+    // GPIO、PWM、ADC 初始化Pin
     for (size_t i = 0; i < pin_count_; i++) {
-      const auto cfg = config_.pins[i];
+      const auto cfg = config_.pins[i];  // 配置。
+      // 与当前功能匹配的首个 mbed 引脚。
       const auto first_mbed = [&]() {
+          // 当前配置或访问的硬件引脚。
           for (const auto& pin : hw_config_.pins) {
             if (pin.number == static_cast<int>(i)) {
               return pin.mbed;
@@ -1399,7 +1513,9 @@ class AuxPort {
                                     MbedMapPull(cfg.pull));
         updated_any_isr = true;
       } else if (cfg.mode == aux::Pin::Mode::kPwmOutput) {
+        // 提供时基的定时器。
         const auto timer = [&]() -> TIM_TypeDef* {
+          // 当前配置或访问的硬件引脚。
           for (const auto& pin: hw_config_.pins) {
             if (pin.number == static_cast<int>(i) &&
                 pin.timer) {
@@ -1419,7 +1535,7 @@ class AuxPort {
           status_.error = aux::AuxError::kPwmPinError;
           return;
         }
-        auto* pwm_timer = pwm_timer_set_.get(timer, config_.pwm_period_us);
+        auto* pwm_timer = pwm_timer_set_.get(timer, config_.pwm_period_us);  // PWM 定时器。
 
         status_.gpio_bit_active |= (1 << i);
         pwm_[i].emplace(first_mbed, pwm_timer);
@@ -1434,7 +1550,9 @@ class AuxPort {
 
         // Find the mbed pin, the adc num and adc channel for this
         // connector pin.
+        // 当前配置或访问的硬件引脚。
         const auto* pin = [&]() {
+            // 当前配置或访问的硬件引脚。
             for (const auto& pin : hw_config_.pins) {
               if (pin.number != static_cast<int>(i)) { continue; }
               if (pin.adc_num < 0) { continue; }
@@ -1500,8 +1618,12 @@ class AuxPort {
     any_isr_enabled_ = updated_any_isr;
   }
 
+  // 设置本串口使用的默认收发引脚。
   void SetDefaultUartPins() {
+    // has_uart：是否具有 UART。
+    // pin_number：引脚编号。
     const auto has_uart = [&](int pin_number) {
+      // 硬件引脚。
       for (const auto& hw_pin : hw_config_.pins) {
         if (hw_pin.number == pin_number &&
             hw_pin.uart) {
@@ -1511,18 +1633,21 @@ class AuxPort {
       return false;
     };
 
+    // UART 引脚。
     int uart_pins = std::count_if(config_.pins.begin(),
                                   config_.pins.end(),
+                                  // p：用于检查端口能力的引脚配置。
                                   [](const auto& p) {
                                     return p.mode == aux::Pin::Mode::kUart;
                                   });
 
     // Find the two highest pin numbers with UART capability set to
     // kBoardDefault, then set them to uart.
+    // 当前遍历位置的索引。
     for (int i = pin_count_ - 1; i >= 0; i--) {
       if (uart_pins == 2) { break; }
 
-      auto& pin = config_.pins[i];
+      auto& pin = config_.pins[i];  // 当前配置或访问的硬件引脚。
 
       if (pin.mode == aux::Pin::Mode::kBoardDefault &&
           has_uart(i)) {
@@ -1532,8 +1657,13 @@ class AuxPort {
     }
   }
 
+  // 加入开始采样和完成采样列表
+  // stype：要加入周期采样调度的传感器类型。
+  // start：起始。
+  // finish：完成。
   void AddSampleType(SampleType stype, bool start, bool finish) {
     if (start) {
+      // 当前遍历位置的索引。
       for (size_t i = 0; ; i++) {
         if (start_sample_types_[i] == SampleType::kNone) {
           start_sample_types_[i] = stype;
@@ -1542,6 +1672,7 @@ class AuxPort {
       }
     }
     if (finish) {
+      // 当前遍历位置的索引。
       for (size_t i = 0; ; i++) {
         if (finish_sample_types_[i] == SampleType::kNone) {
           finish_sample_types_[i] = stype;
@@ -1551,6 +1682,8 @@ class AuxPort {
     }
   }
 
+  // 从十六进制字符解析四位数值。
+  // c：待解析的十六进制字符。
   static int ParseHexNybble(char c) {
     if (c >= '0' && c <= '9') { return c - '0'; }
     if (c >= 'a' && c <= 'f') { return c - 'a' + 10; }
@@ -1558,105 +1691,113 @@ class AuxPort {
     return -1;
   }
 
+  // 解析十六进制字节。
+  // value：处理中的数值。
   static int ParseHexByte(const char* value) {
-    int high = ParseHexNybble(value[0]);
+    int high = ParseHexNybble(value[0]);  // 高。
     if (high < 0) { return high; }
-    int low = ParseHexNybble(value[1]);
+    int low = ParseHexNybble(value[1]);  // 低。
     if (low < 0) { return low; }
     return (high << 4) | low;
   }
 
-  Config config_;
-  Status status_;
+  Config config_;  // 本实例保留的运行配置。
+  Status status_;  // 供模块维护和上报的状态。
 
-  const size_t pin_count_;
-  mjlib::micro::AsyncStream* const tunnel_stream_;
-  MillisecondTimer* const timer_;
+  const size_t pin_count_;  // 引脚计数。
+  mjlib::micro::AsyncStream* const tunnel_stream_;  // 透传数据流。
+  MillisecondTimer* const timer_;  // 提供计时服务的定时器。
 
-  bool any_isr_enabled_ = false;
+  bool any_isr_enabled_ = false;  // 任一中断已启用。
 
-  std::optional<AS5047> as5047_;
-  std::optional<AS5047::Options> as5047_options_;
+  std::optional<AS5047> as5047_;  // AS5047 磁编码器接口。
+  std::optional<AS5047::Options> as5047_options_;  // as5047 选项。
 
-  std::optional<MA732> ma732_;
-  std::optional<MA732::Options> ma732_options_;
+  std::optional<MA732> ma732_;  // MA732 磁编码器接口。
+  std::optional<MA732::Options> ma732_options_;  // ma732 选项。
 
-  std::optional<CuiAmt22> cui_amt22_;
-  std::optional<CuiAmt22::Options> cui_amt22_options_;
+  std::optional<CuiAmt22> cui_amt22_;  // 使用 SPI 读取的 AMT22 编码器接口。
+  std::optional<CuiAmt22::Options> cui_amt22_options_;  // cuiamt22 选项。
 
-  std::optional<IcPz> ic_pz_;
-  std::optional<Orbis> orbis_;
-  std::optional<DigitalOut> onboard_cs_;
+  std::optional<IcPz> ic_pz_;  // iC-PZ 编码器接口。
+  std::optional<Orbis> orbis_;  // Orbis 编码器接口。
+  std::optional<DigitalOut> onboard_cs_;  // 板载片选。
 
+  // 数字输入。
   std::array<std::optional<DigitalIn>,
              aux::AuxConfig::kNumPins> digital_inputs_;
+  // 数字输出。
   std::array<std::optional<DigitalOut>,
              aux::AuxConfig::kNumPins> digital_outputs_;
-  aux::Stm32PwmTimerSet pwm_timer_set_;
+  aux::Stm32PwmTimerSet pwm_timer_set_;  // PWM 定时器设置。
+  // PWM 接口或其配置。
   std::array<std::optional<aux::Stm32Pwm>,
              aux::AuxConfig::kNumPins> pwm_;
 
-  std::optional<DigitalIn> halla_;
-  std::optional<DigitalIn> hallb_;
-  std::optional<DigitalIn> hallc_;
+  std::optional<DigitalIn> halla_;  // 霍尔 A 相输入。
+  std::optional<DigitalIn> hallb_;  // 霍尔 B 相输入。
+  std::optional<DigitalIn> hallc_;  // 霍尔 C 相输入。
 
-  std::optional<aux::Stm32Quadrature> quad_;
-  std::optional<aux::Stm32Index> index_;
-  std::optional<aux::Stm32PwmInput> pwm_input_;
-  std::optional<BissC> bissc_;
-  std::optional<Stm32G4DmaUart> uart_;
-  std::optional<UartFdcanusbMicroServer> uart_micro_server_;
-  std::optional<Aksim2> aksim2_;
-  std::optional<CuiAmt21> cui_amt21_;
-  std::optional<DigitalOut> rs422_re_;
-  std::optional<DigitalOut> rs422_de_;
+  std::optional<aux::Stm32Quadrature> quad_;  // 正交编码器。
+  std::optional<aux::Stm32Index> index_;  // 索引。
+  std::optional<aux::Stm32PwmInput> pwm_input_;  // PWM 输入。
+  std::optional<BissC> bissc_;  // BiSS-C 编码器采样接口。
+  std::optional<Stm32G4DmaUart> uart_;  // 用于收发串行数据的 UART 接口。
+  std::optional<UartFdcanusbMicroServer> uart_micro_server_;  // UART 微型服务。
+  std::optional<Aksim2> aksim2_;  // AksIM-2 绝对编码器接口。
+  std::optional<CuiAmt21> cui_amt21_;  // 使用 UART 读取的 AMT21 编码器接口。
+  std::optional<DigitalOut> rs422_re_;  // 控制 RS-422 接收器使能的引脚。
+  std::optional<DigitalOut> rs422_de_;  // 控制 RS-422 发送器使能的引脚。
 
-  AuxADC::AuxInfo& adc_info_;
-  bool any_adc_ = false;
-  std::array<bool, aux::AuxConfig::kNumPins> analog_input_active_ = {};
-  int sine_pin_ = -1;
-  int cosine_pin_ = -1;
+  AuxADC::AuxInfo& adc_info_;  // ADC 信息。
+  bool any_adc_ = false;  // 任一 ADC。
+  std::array<bool, aux::AuxConfig::kNumPins> analog_input_active_ = {};  // 模拟输入有效。
+  int sine_pin_ = -1;  // 正弦引脚。
+  int cosine_pin_ = -1;  // 余弦引脚。
 
-  char emit_line_[48] = {};
+  char emit_line_[48] = {};  // 输出行。
 
-  std::optional<Stm32I2c> i2c_;
+  std::optional<Stm32I2c> i2c_;  // i2c 接口或其配置。
 
   struct I2cState {
-    bool initialized = false;
-    int32_t last_poll_us = 0;
-    bool pending = false;
+    bool initialized = false;  // 已初始化。
+    int32_t last_poll_us = 0;  // 最近一次的轮询，单位为微秒。
+    bool pending = false;  // 待处理。
   };
 
-  std::array<I2cState, 3> i2c_state_;
-  uint8_t encoder_raw_data_[6] = {};
-  bool i2c_startup_complete_ = false;
+  std::array<I2cState, 3> i2c_state_;  // i2c 状态。
+  uint8_t encoder_raw_data_[6] = {};  // 编码器原始数据。
+  bool i2c_startup_complete_ = false;  // i2c 启动完成。
 
-  static constexpr size_t kTunnelBufSize = 64;
+  static constexpr size_t kTunnelBufSize = 64;  // 透传缓冲区大小。
 
-  char tunnel_read_buf_[kTunnelBufSize] = {};
-  bool tunnel_write_outstanding_ = false;
+  char tunnel_read_buf_[kTunnelBufSize] = {};  // 透传读取缓冲区。
+  bool tunnel_write_outstanding_ = false;  // 透传写入等待完成。
 
-  char tunnel_write_buf_1_[kTunnelBufSize] = {};
-  char tunnel_write_buf_2_[kTunnelBufSize] = {};
-  mjlib::base::string_span current_tunnel_write_buf_{tunnel_write_buf_1_};
-  mjlib::base::string_span next_tunnel_write_buf_{tunnel_write_buf_2_};
-  bool stream_write_outstanding_ = false;
+  char tunnel_write_buf_1_[kTunnelBufSize] = {};  // 透传写入缓冲区 1。
+  char tunnel_write_buf_2_[kTunnelBufSize] = {};  // 透传写入缓冲区 2。
+  mjlib::base::string_span current_tunnel_write_buf_{tunnel_write_buf_1_};  // 当前透传写入缓冲区。
+  mjlib::base::string_span next_tunnel_write_buf_{tunnel_write_buf_2_};  // 下一次使用的透传写入缓冲区。
+  bool stream_write_outstanding_ = false;  // 数据流写入等待完成。
 
-  bool tunnel_polling_enabled_ = false;
-  bool onboard_spi_available_ = false;
+  bool tunnel_polling_enabled_ = false;  // 透传轮询已启用。
+  bool onboard_spi_available_ = false;  // 板载 SPI 可用。
 
-  std::optional<DigitalOut> i2c_pullup_dout_;
-  const aux::AuxHardwareConfig hw_config_;
-  const std::array<DMA_Channel_TypeDef*, 5> dma_channels_;
-  Fxl6408* const expander_ = nullptr;
-  const SpiDefault spi_default_;
-  const UartDefault uart_default_;
+  std::optional<DigitalOut> i2c_pullup_dout_;  // i2c 上拉数字输出。
+  const aux::AuxHardwareConfig hw_config_;  // 硬件配置。
+  const std::array<DMA_Channel_TypeDef*, 5> dma_channels_;  // DMA 通道。
+  Fxl6408* const expander_ = nullptr;  // 扩展器。
+  const SpiDefault spi_default_;  // SPI 默认。
+  const UartDefault uart_default_;  // UART 默认。
 
+  // 开始采样的任务
+  // 完成采样、更新数据的任务
   std::array<SampleType, static_cast<int>(SampleType::kLastEntry)> start_sample_types_ = {};
+  // 完成采样类型。
   std::array<SampleType, static_cast<int>(SampleType::kLastEntry)> finish_sample_types_ = {};
 
   // Callback for uart_micro_server changes
-  UartServerChangedCallback uart_server_changed_callback_;
+  UartServerChangedCallback uart_server_changed_callback_;  // UART 服务已改变回调。
 };
 
 }

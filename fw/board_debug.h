@@ -26,18 +26,22 @@ namespace moteus {
 /// Utilities for bringing up the controller board.
 class BoardDebug {
  public:
+  // 初始化 BoardDebug 实例。
+  // bldc_servo：无刷电机伺服。
   BoardDebug(mjlib::micro::Pool*,
              mjlib::micro::CommandManager*,
              mjlib::micro::TelemetryManager*,
              mjlib::multiplex::MicroServer*,
              BldcServo* bldc_servo);
+  // 结束 BoardDebug 实例的生命周期。
   ~BoardDebug();
 
+  // 执行每毫秒调度一次的维护工作。
   void PollMillisecond();
 
  private:
   class Impl;
-  mjlib::micro::PoolPtr<Impl> impl_;
+  mjlib::micro::PoolPtr<Impl> impl_; // 内部实现
 };
 
 }

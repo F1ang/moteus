@@ -21,17 +21,17 @@ namespace moteus {
 
 struct TimingResult {
   // Non-zero implies the remaining values are unusable.
-  int error = 0;
+  int error = 0;  // 记录本次操作的错误状态。
 
-  int prescaler = 0;
-  int scldel = 0;
-  int sdadel = 0;
-  int sclh = 0;
-  int scll = 0;
+  int prescaler = 0;  // 时钟预分频设置。
+  int scldel = 0;  // SCLDEL 字段，用于设定数据建立时间。
+  int sdadel = 0;  // SDADEL 字段，用于设定数据保持时间。
+  int sclh = 0;  // 设定 SCL 高电平持续时间的计数值。
+  int scll = 0;  // 设定 SCL 低电平持续时间的计数值。
 
-  int digital_noise_filter = 0;
+  int digital_noise_filter = 0;  // 数字噪声滤波。
 
-  uint32_t timingr = 0;
+  uint32_t timingr = 0;  // 组合各时序字段后要写入 TIMINGR 的值。
 };
 
 enum class I2cMode {
@@ -46,23 +46,29 @@ enum class AnalogFilter {
 };
 
 struct TimingInput {
-  int peripheral_hz = 64000000;
-  int i2c_hz = 100000;
-  I2cMode i2c_mode = I2cMode::kStandard;
-  AnalogFilter analog_filter = AnalogFilter::kOff;
-  int rise_time_ns = 100;
-  int fall_time_ns = 10;
+  int peripheral_hz = 64000000;  // 外设，单位为赫兹。
+  int i2c_hz = 100000;  // I2C 总线时钟频率，单位为赫兹。
+  I2cMode i2c_mode = I2cMode::kStandard;  // i2c 模式。
+  AnalogFilter analog_filter = AnalogFilter::kOff;  // 模拟滤波。
+  int rise_time_ns = 100;  // 温升时间，单位为纳秒。
+  int fall_time_ns = 10;  // 下降沿时间，单位为纳秒。
 };
 
 namespace detail {
+// 判断给定分频设置能否满足 I2C 时序。
+// i：外设时钟、总线频率及滤波时序约束。
+// prescaler：时钟预分频设置。
 inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) {
-  TimingResult result;
+  TimingResult result;  // 保存本分频方案计算出的寄存器字段及实际总线频率。
   result.prescaler = prescaler;
+  // I2C 外设输入时钟的周期，单位为皮秒。
   const int64_t t_i2cclk_ps =
       1000000000000ll / static_cast<int64_t>(i.peripheral_hz);
+  // 分频后供时序寄存器使用的计数周期，单位为皮秒。
   const int64_t t_presc_ps = t_i2cclk_ps * (prescaler + 1);
 
   // constexpr int64_t max_input_filter_ps = 50;
+  // SCL 最小低，单位为皮秒。
   const int64_t scl_min_low_ps =
       [&]() {
         switch (i.i2c_mode) {
@@ -72,6 +78,7 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
         }
         return 0;
       }();
+  // SCL 最小高，单位为皮秒。
   const int64_t scl_min_high_ps =
       [&]() {
         switch (i.i2c_mode) {
@@ -81,6 +88,7 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
         }
         return 0;
       }();
+  // 数据最小保持，单位为皮秒。
   const int64_t data_min_hold_ps =
       [&]() {
         switch (i.i2c_mode) {
@@ -94,6 +102,7 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
         }
         return 0;
       }();
+  // 数据最小设置，单位为皮秒。
   const int64_t data_min_setup_ps =
       [&]() {
         switch (i.i2c_mode) {
@@ -107,6 +116,7 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
   // 41.4.5 body text.  The text notes that the hold time need only be
   // met if the device does not stretch SCL.  Since we always stretch,
   // this is a sanity bound rather than a hard requirement.
+  // 数据最大保持，单位为皮秒。
   const int64_t data_max_hold_ps =
       [&]() {
         switch (i.i2c_mode) {
@@ -121,11 +131,14 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
   // section 5.3.27, Table 88.  Per RM0440 section 41.4.5, the tAF
   // terms apply to the SDADEL constraints only when the analog
   // filter is enabled.
+  // 模拟滤波最小，单位为皮秒。
   const int64_t analog_filter_min_ps =
       (i.analog_filter == AnalogFilter::kOn) ? 50000 : 0;
+  // 模拟滤波最大，单位为皮秒。
   const int64_t analog_filter_max_ps =
       (i.analog_filter == AnalogFilter::kOn) ? 90000 : 0;
 
+  // 当前总线模式支持的最高时钟频率，单位为赫兹。
   const int64_t i2c_max_hz =
       [&]() {
         switch (i.i2c_mode) {
@@ -135,10 +148,12 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
         }
         return 1000000;
       }();
+  // 实际 i2c，单位为赫兹。
   const int64_t actual_i2c_hz =
       std::max<int64_t>(1ll, std::min<int64_t>(i.i2c_hz, i2c_max_hz));
-  const int64_t total_cycle_ps = 1000000000000ll / actual_i2c_hz;
+  const int64_t total_cycle_ps = 1000000000000ll / actual_i2c_hz;  // 总周期，单位为皮秒。
 
+  // 目标 SCL 低，单位为皮秒。
   const int64_t desired_scl_low_ps =
       total_cycle_ps *
       [&]() {
@@ -157,8 +172,10 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
     return result;
   }
 
+  // 此分频方案实际产生的 SCL 低电平时间，单位为皮秒。
   const int64_t actual_scl_low_ps = (result.scll + 1) * t_presc_ps;
 
+  // 目标 SCL 高，单位为皮秒。
   const int64_t desired_scl_high_ps = total_cycle_ps - actual_scl_low_ps;
   result.sclh = std::max(scl_min_high_ps, desired_scl_high_ps) / t_presc_ps;
   if (result.sclh > 255) {
@@ -175,6 +192,7 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
   // adds for free.  When enabled, the analog filter delays the
   // internally observed SCL falling edge by at least tAF(min), which
   // extends the effective hold time by the same amount.
+  // sdadel 最小，单位为皮秒。
   const int64_t sdadel_min_ps =
       std::max<int64_t>(
           0, data_min_hold_ps - analog_filter_min_ps - t_i2cclk_ps);
@@ -187,6 +205,7 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
 
   // Per RM0440 section 41.4.5: SDADEL <= {tHD;DAT(max) - tAF(max) -
   // [(DNF+4) x tI2CCLK]} / {(PRESC+1) x tI2CCLK}.
+  // sdadel 最大，单位为皮秒。
   const int64_t sdadel_max_ps =
       data_max_hold_ps - analog_filter_max_ps - 4 * t_i2cclk_ps;
   if (result.sdadel * t_presc_ps > sdadel_max_ps) {
@@ -212,10 +231,14 @@ inline TimingResult TryTimingWithPrescaler(const TimingInput& i, int prescaler) 
 }
 }
 
+// 根据总线速率及建立、保持时间计算 I2C 定时寄存器配置。
+// i：外设时钟、总线频率及滤波时序约束。
 inline TimingResult CalculateI2cTiming(const TimingInput& i) {
   // We try to calculate things with progressively higher prescalers
   // until we find one that works.
+  // 时钟预分频设置。
   for (int prescaler = 0; prescaler < 16; prescaler++) {
+    // 保存本分频方案计算出的寄存器字段及实际总线频率。
     const auto result = detail::TryTimingWithPrescaler(i, prescaler);
     if (result.error) { continue; }
 
@@ -223,7 +246,7 @@ inline TimingResult CalculateI2cTiming(const TimingInput& i) {
   }
 
   // No solution was possible with any prescaler.
-  TimingResult result;
+  TimingResult result;  // 保存本分频方案计算出的寄存器字段及实际总线频率。
   result.error = 1;
   return result;
 }

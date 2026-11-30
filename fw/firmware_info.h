@@ -24,26 +24,33 @@ namespace moteus {
 /// Holds information about the firmare.
 class FirmwareInfo {
  public:
+  // 初始化 FirmwareInfo 实例。
+  // version：版本。
+  // model：模型。
   FirmwareInfo(mjlib::micro::Pool&, mjlib::micro::TelemetryManager&,
                uint32_t version,
                uint32_t model);
+  // 结束 FirmwareInfo 实例的生命周期。
   ~FirmwareInfo();
 
+  // 返回控制器的产品型号编号。
   uint32_t model_number() const;
 
   /// Return the firmware version encoded as 0x010203 major.minor.micro
+  // 返回固件版本。
   uint32_t firmware_version() const;
 
   struct SerialNumber {
-    std::array<uint32_t, 3> number = {};
+    std::array<uint32_t, 3> number = {};  // 编号。
   };
 
   /// Return the unique serial number for this device.
+  // 设备的出厂序列号。
   SerialNumber serial_number() const;
 
  private:
   class Impl;
-  mjlib::micro::PoolPtr<Impl> impl_;
+  mjlib::micro::PoolPtr<Impl> impl_;  // 封装模块实现及其运行状态。
 };
 
 }

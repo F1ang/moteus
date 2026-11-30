@@ -41,13 +41,14 @@ namespace moteus {
 // non-zero reading immediately, and accept a sustained stream of
 // zeros only after a wait window comfortably above the worst-case
 // set-up time has elapsed.
-class AbsoluteEncoderValidator {
+class AbsoluteEncoderValidator {/* 编码器有效性状态 */
  public:
   // After the first valid (no-error) reading, accept a sustained
   // stream of zeros as legitimate (i.e. shaft truly at the encoder's
   // raw zero position) once this much time has passed.  Sized
   // comfortably above the AksIM-2 datasheet's 200 ms worst-case
   // set-up time.
+  // 收到第一个有效零读数后，接受零位置前必须经过的毫秒数。
   static constexpr uint32_t kZeroTimeoutMs = 250;
 
   // Update the active state given the most recent reading.
@@ -56,6 +57,11 @@ class AbsoluteEncoderValidator {
   //   value          -- parsed position
   //   now_ms         -- monotonic millisecond timestamp (uint32 wrap-safe;
   //                     MillisecondTimer::ms_since_boot is suitable)
+  // 决定本次读数能否用于定位。首次有效的非零读数立即放行，连续零读数须等过启动窗口。
+  // was_active：上一帧处理后编码器是否已可供定位使用。
+  // reading_valid：本帧是否通过编码器的错误检查。
+  // value：从本帧解析出的原始位置计数。
+  // now_ms：启动以来的毫秒时间戳。
   bool Update(bool was_active,
               bool reading_valid,
               uint32_t value,
@@ -93,8 +99,8 @@ class AbsoluteEncoderValidator {
   }
 
  private:
-  bool first_valid_seen_ = false;
-  uint32_t first_valid_ms_ = 0;
+  bool first_valid_seen_ = false;  // 标记是否已经开始为连续有效零读数计时。
+  uint32_t first_valid_ms_ = 0;  // 本轮首个有效零读数的时间，用于计算已等待的毫秒数。
 };
 
 }
