@@ -134,17 +134,18 @@ class SimpleMotorModel : public MotorModel {
 
   double current_to_torque(double current) const override {
     const double abs_current = std::abs(current);
-    const double torque_constant = 1.5 * p_.pole_pairs * p_.lambda_m;
+    const double torque_constant = 1.5 * p_.pole_pairs * p_.lambda_m; // K=3/2*P*λm
     const double cutoff = p_.rotation_current_cutoff;
 
-    if (abs_current < cutoff) {
-      return current * torque_constant;
+    if (abs_current < cutoff) { // 线性模型
+      return current * torque_constant; // Ic*K
     }
 
+    // 非线性补偿
     const double rotation_extra =
         p_.rotation_torque_scale *
         std::log2(1.0 + (abs_current - cutoff) * p_.rotation_current_scale);
-    const double unsigned_torque = cutoff * torque_constant + rotation_extra;
+    const double unsigned_torque = cutoff * torque_constant + rotation_extra; // Ic*K+Tex
     return std::copysign(unsigned_torque, current);
   }
 

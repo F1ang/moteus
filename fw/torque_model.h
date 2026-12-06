@@ -24,14 +24,14 @@ namespace moteus {
 /// current for a given motor.
 class TorqueModel {
  public:
-  // 初始化 TorqueModel 实例。
+  // 初始化 TorqueModel 实例
   TorqueModel() = default;
 
-  // 初始化 TorqueModel 实例。
-  // torque_constant：转矩常数。
-  // current_cutoff_A：电流截止，单位为安培。
-  // current_scale：电流比例系数。
-  // torque_scale：转矩比例系数。
+  // 初始化 TorqueModel 实例
+  // torque_constant：转矩常数
+  // current_cutoff_A：电流截止，单位为安培
+  // current_scale：电流比例系数
+  // torque_scale：转矩比例系数
   TorqueModel(float torque_constant,
               float current_cutoff_A,
               float current_scale,
@@ -48,12 +48,12 @@ class TorqueModel {
         inv_torque_scale_(
             torque_scale != 0.0f ? (1.0f / torque_scale) : 0.0f) {}
 
-  // 使用电机的转矩模型将电流换算为转矩。
-  // current：当前待换算为转矩的电流。
+  // 使用电机的转矩模型将电流换算为转矩
+  // current：当前待换算为转矩的电流
   float current_to_torque(float current) const __attribute__((always_inline)) {
     // We always calculate the "rotation" region cutoff so as to have
     // a somewhat constant calculation time.
-    // 旋转额外。
+    // 旋转额外
     const float rotation_extra =
         torque_scale_ *
         log2f_approx(1.0f + std::max(
@@ -70,13 +70,12 @@ class TorqueModel {
                            current));
   }
 
-  // 由期望转矩反算电流，包含超过线性区后的补偿。
-  // torque：需要换算为电流的转矩。
+  // T->I，线性+非线性
   float torque_to_current(float torque) const __attribute__((always_inline)) {
-    // 扣除线性区转矩后按比例折算的增量。
-    const float a = (std::abs(torque) - cutoff_torque_) * inv_torque_scale_;
-    const float rotation_extra = (pow2f_approx(a) - 1.0f) * inv_current_scale_;  // 旋转额外。
+    const float a = (std::abs(torque) - cutoff_torque_) * inv_torque_scale_; // 力矩超出阈值程度
+    const float rotation_extra = (pow2f_approx(a) - 1.0f) * inv_current_scale_; // 计算额外电流(非线性补偿)
 
+    // 力矩<阈值：线性转换 I=T*Kr  力矩>=阈值：非线性rotation_extra
     return (std::abs(torque) < cutoff_torque_) ?
         (torque * inv_torque_constant_) :
         std::copysign(current_cutoff_A_ + rotation_extra,
@@ -84,19 +83,19 @@ class TorqueModel {
   }
 
   // Primary (user-visible) parameters.
-  float torque_constant_ = 0.0f;  // 转矩常数。
-  float current_cutoff_A_ = 0.0f;  // 线性电流与转矩关系的分段边界，单位为安培。
-  float current_scale_ = 0.0f;  // 电流比例系数。
-  float torque_scale_ = 0.0f;  // 转矩比例系数。
+  float torque_constant_ = 0.0f;  // 转矩常数
+  float current_cutoff_A_ = 0.0f;  // 线性电流与转矩关系的分段边界，单位为安培
+  float current_scale_ = 0.0f;  // 电流比例系数
+  float torque_scale_ = 0.0f;  // 转矩比例系数
 
   // Precomputed values used in the hot path to avoid divisions.
-  // 线性区边界电流对应的转矩。
+  // 线性区边界电流对应的转矩
   float cutoff_torque_ = 0.0f;        // current_cutoff_A * torque_constant
-  // 转矩常数的倒数。
+  // 转矩常数的倒数
   float inv_torque_constant_ = 0.0f;  // 1 / torque_constant
-  // 电流比例系数的倒数。
+  // 电流比例系数的倒数
   float inv_current_scale_ = 0.0f;    // 1 / current_scale
-  // 转矩比例系数的倒数。
+  // 转矩比例系数的倒数
   float inv_torque_scale_ = 0.0f;     // 1 / torque_scale
 };
 
