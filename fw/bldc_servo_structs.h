@@ -199,14 +199,14 @@ struct BldcServoStatus { // 电机运行数据检测
   // This is measured in the same units as MotorPosition's integral
   // units, which is 48 bits to represent 1.0 unit of output
   // revolution.
-  std::optional<int64_t> control_position_raw;  // 控制位置原始
+  std::optional<int64_t> control_position_raw;  // 轨迹位置
   float control_position = std::numeric_limits<float>::quiet_NaN();  // 轨迹规划器当前的位置设定值
   std::optional<float> control_velocity;  // 轨迹规划器当前的速度设定值
   float control_acceleration = 0.0f;  // 控制加速度
   float timeout_s = 0.0;  // 超时，单位为秒
   bool trajectory_done = false;  // 轨迹完成
 
-  float motor_max_velocity = 0.0f;  // 电机最大速度
+  float motor_max_velocity = 0.0f;  // 电机模型计算出的速度上限
   float motor_base_velocity = 0.0f;  // 电机基准速度
   float max_power_W = 0.0f;  // 功率上限，单位为瓦特
   float effective_max_current_A = 0.0f;  // 有效最大电流，单位为安培
@@ -367,7 +367,9 @@ struct BldcServoCommandData {
   float velocity = 0.0f;  // 速度
 
   // This should not be set by callers, but is used internally.
-  std::optional<int64_t> position_relative_raw;  // 位置相对原始
+  // data->position_relative_raw 目标位置, position->position_relative_raw 实际位置
+  // control_position_raw 规划位置  (实际位置闭环跟踪规划位置)
+  std::optional<int64_t> position_relative_raw;  
 
   float max_torque_Nm = 100.0f; // 最大转矩
   float stop_position = std::numeric_limits<float>::quiet_NaN();  // 停止位置
