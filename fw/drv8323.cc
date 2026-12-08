@@ -131,7 +131,7 @@ class Drv8323::Impl {
   EnableResult StartEnable(bool value) {
     enable_.write(value ? 1 : 0);
 
-    if (!value) {
+    if (!value) { // 未使能
       enable_state_ = kDisabled;
       status_.fault_config = 0;
     } else {
@@ -277,27 +277,30 @@ class Drv8323::Impl {
     return CsaSettlingTime(config_.csa_gain);
   }
 
-  // 返回配置的栅极驱动拉、灌电流
+  // 栅极充电+放电电流(配置值)
   GateDriveCurrents gate_drive() {
-    const bool drv8323 = IsDrv8323();  // DRV8323 状态标志
-    // 栅极拉电流表
+    const bool drv8323 = IsDrv8323(); // 驱动器型号
+
+    // 充电
     const auto& idrivep_table =
         drv8323 ? idrivep_table_drv8323 : idrivep_table_drv8353;
-    // 栅极灌电流表
+
+    // 放电
     const auto& idriven_table =
         drv8323 ? idriven_table_drv8323 : idriven_table_drv8353;
-    // physical_A：物理量，单位为安培
-    // table：表
-    // ma：用于选择驱动电流档位的毫安值
+
+    // 栅极电流档位转换
     const auto physical_A = [](const auto& table, int ma) {
       return static_cast<float>(table[map_choice(table, ma)]) * 0.001f;
     };
 
-    GateDriveCurrents result;  // 保存本次运算的结果
-    result.hs_source_A = physical_A(idrivep_table, config_.idrivep_hs_ma);
+    // 获取四组栅极驱动电流
+    GateDriveCurrents result;
+    result.hs_source_A = physical_A(idrivep_table, config_.idrivep_hs_ma); // 上桥MOSFET栅极充电电流
     result.hs_sink_A = physical_A(idriven_table, config_.idriven_hs_ma);
     result.ls_source_A = physical_A(idrivep_table, config_.idrivep_ls_ma);
     result.ls_sink_A = physical_A(idriven_table, config_.idriven_ls_ma);
+
     return result;
   }
 
@@ -568,7 +571,7 @@ float Drv8323::max_sense_V() { return impl_->max_sense_V(); }
 float Drv8323::i_gain() { return impl_->i_gain(); }
 // 返回 csa 稳定时间
 float Drv8323::csa_settling_time() { return impl_->csa_settling_time(); }
-// 返回配置的栅极驱动拉、灌电流
+// 栅极驱动充、放电流
 GateDriveCurrents Drv8323::gate_drive() { return impl_->gate_drive(); }
 // 设置配置更新回调
 // cb：回调

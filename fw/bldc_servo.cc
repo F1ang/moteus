@@ -1375,29 +1375,30 @@ class BldcServo::Impl : public BldcServoControl<BldcServo::Impl> {
   // - 采样电阻
   // 计算 FET 结温模型
   void UpdateFetThermalModel() {
-    FetThermalModel::Inputs in;  // 输入
+    FetThermalModel::Inputs in;
     in.dt_s = 0.001f;
-    in.thermistor_C = status_.filt_fet_temp_C;
+    in.thermistor_C = status_.filt_fet_temp_C; // 板载NTC温度
     in.bus_V = status_.filt_bus_V;
     in.pwm_rate_hz = static_cast<float>(rate_config_.pwm_rate_hz);
 
-    const Vec3& pwm = control_.pwm;  // PWM 接口或其配置
-    // 电气，单位为赫兹
+    const Vec3& pwm = control_.pwm; // 上下桥臂 MOSFET 各自的导通时间及导通损耗
     const float electrical_hz = position_.velocity *
         inv_rotor_to_output_ratio_ * motor_.poles * 0.5f;
     in.SetPhases(torque_on(), motor_.phase_invert,
                  status_.cur1_A, status_.cur2_A, status_.cur3_A,
                  pwm.a, pwm.b, pwm.c,
-                 electrical_hz, status_.d_A, status_.q_A);
+                 electrical_hz, status_.d_A, status_.q_A); // 低速堵转和高速旋转采用不同的热模型(功率P计算方式)
 
-    in.gate = motor_driver_->gate_drive();
+    in.gate = motor_driver_->gate_drive(); // 栅极充电+放电电流(配置值)
     in.shunt_ohm = config_.current_sense_ohm;
-    in.junction_fault_C = config_.fet_junction_fault_temperature;
-    in.junction_margin_C = config_.fet_junction_temperature_margin;
-    in.hot_start = config_.fet_junction_hot_start;
+    in.junction_fault_C = config_.fet_junction_fault_temperature; // MOSFET结温故障阈值
+    in.junction_margin_C = config_.fet_junction_temperature_margin; // MOSFET结温降额区间
+    in.hot_start = config_.fet_junction_hot_start; // 	热模型热启动配置
 
+    // 热模型
     fet_thermal_model_.Update(g_hw_pins.fet_thermal, in, &fet_model_status_);
-    // 温度模型执行降额
+
+    // 降额系数
     UpdateFetDerate(status_.filt_fet_temp_C,
                     fet_model_status_.junction_derate_fraction);
   }
@@ -1425,7 +1426,7 @@ class BldcServo::Impl : public BldcServoControl<BldcServo::Impl> {
 
   // 关闭驱动器，PWM 清零
   void DoHardStop() MOTEUS_CCM_ATTRIBUTE {
-    const auto result = motor_driver_->StartEnable(false);  // 保存本次运算的结果
+    const auto result = motor_driver_->StartEnable(false);  // 不使能
     MJ_ASSERT(result == MotorDriver::kDisabled);
     motor_driver_->PowerOff();
     *pwm1_ccr_ = 0;

@@ -266,7 +266,7 @@ class BldcServoControl { // 通用的电机控制逻辑
   // fixtures) just write it during initialization / config changes.
   float torque_constant_ = 0.0f;  // 从电流换算为电机转矩的转矩常数
   float flux_brake_min_voltage_ = 0.0f;  // 开始磁通制动的电压阈值
-  float derate_temperature_ = 0.0f;  // 降额温度
+  float derate_temperature_ = 0.0f;  // 板载温度开始降额的阈值
   float motor_derate_temperature_ = 0.0f;  // 电机降额温度
 
   // How far the FETs are through their derating band (0 at the
@@ -298,22 +298,24 @@ class BldcServoControl { // 通用的电机控制逻辑
   /// source's codes for one cycle.  If the fault trips in that cycle,
   /// the other code is latched; either one reports a FET over
   /// temperature.
-  //  MOSFET 温度降额
-  // thermistor_C：热敏电阻，单位为摄氏度
-  // junction_fraction：结温比例
+  // 温度降额(PCB+MOS决策)
+  // thermistor_C：NTC温度
+  // junction_fraction：MOSFET 估算结温的降额比例
   void UpdateFetDerate(float thermistor_C, float junction_fraction) {
-    const float margin = self().config_.temperature_margin;  // 裕量
-    // 电路板比例
+    const float margin = self().config_.temperature_margin; // 温度降额区间
+
+    // 板载温度降额比例
     const float board_fraction = FetThermalModel::DerateFraction(
         thermistor_C, derate_temperature_ + margin, margin);
-    float fraction = board_fraction;  // 比例
+
+    float fraction = board_fraction;
     if (junction_fraction > board_fraction) {
       fraction = junction_fraction;
       fet_derate_limit_ = errc::kLimitFetJunctionTemperature;
       fet_derate_fault_ = errc::kFetJunctionOverTemperature;
     } else {
-      fet_derate_limit_ = errc::kLimitFetTemperature;
-      fet_derate_fault_ = errc::kOverTemperature;
+      fet_derate_limit_ = errc::kLimitFetTemperature; // 限流码
+      fet_derate_fault_ = errc::kOverTemperature; // 故障码
     }
 
     // With a margin of 0 or less, the fraction is -infinity while
@@ -325,7 +327,7 @@ class BldcServoControl { // 通用的电机控制逻辑
     if (fraction < 0.0f) {
       fraction = 0.0f;
     }
-    fet_derate_fraction_ = fraction;
+    fet_derate_fraction_ = fraction; // 降额比例
   }
 
   /// Process a command, applying defaults and transforming positions.
