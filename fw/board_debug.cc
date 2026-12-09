@@ -39,30 +39,30 @@ namespace micro = mjlib::micro;
 namespace multiplex = mjlib::multiplex;
 
 namespace moteus {
-constexpr float kCalibrationStep = 0.002;  // 校准步长。
-constexpr float kMaxCalPoleCount = 50.0f;  // 最大校准磁极计数。
+constexpr float kCalibrationStep = 0.002;  // 校准步长
+constexpr float kMaxCalPoleCount = 50.0f;  // 最大校准磁极计数
 
 namespace {
-// 执行一次递归调用，用于调试栈行为。
-// count：正在累计或遍历的数量。
-// callback：操作完成或事件发生时调用的回调。
+// 执行一次递归调用，用于调试栈行为
+// count：正在累计或遍历的数量
+// callback：操作完成或事件发生时调用的回调
 void recurse(int count, base::inplace_function<void(int)> callback) {
   callback(count - 1);
 }
 
 // 解析电机调试命令中的可选参数，并写入 CommandData
 // 如：d pos 1.0 0.5 2.0 p0.5 d0.2
-// command：指令。
-// tokenizer：命令分词器。
-// valid_options：命令接受的选项集合。
+// command：指令
+// tokenizer：命令分词器
+// valid_options：命令接受的选项集合
 bool ParseOptions(BldcServo::CommandData* command, base::Tokenizer* tokenizer,
                   const char* valid_options) {
   while (tokenizer->remaining().size()) {
-    const auto token = tokenizer->next();  // 词元。
+    const auto token = tokenizer->next();  // 词元
     // We accept optional arguments, each prefixed by a single
     // character.
     if (token.size() < 1) { continue; }
-    const char option = token[0];  // 选项。
+    const char option = token[0];  // 选项
     if (::strchr(valid_options, option) == nullptr) {
       return false;
     }
@@ -71,7 +71,7 @@ bool ParseOptions(BldcServo::CommandData* command, base::Tokenizer* tokenizer,
     if (!maybe_value) {
       return false;
     }
-    const auto value = *maybe_value;  // 处理中的数值。
+    const auto value = *maybe_value;  // 处理中的数值
     switch (option) {
       case 'p': { // Kp 缩放
         command->kp_scale = value;
@@ -135,11 +135,11 @@ class BoardDebug::Impl {
   struct HistogramSource;
 
   // 构造函数初始化(内存池、命令管理器、遥测管理器、Multiplex 通信服务、电机控制对象)
-  // pool：为长生命周期对象分配存储的内存池。
-  // command_manager：注册并分派诊断命令。
-  // telemetry_manager：注册可供上位机读取的遥测数据。
-  // multiplex_protocol：多路复用协议。
-  // bldc_servo：无刷电机伺服。
+  // pool：为长生命周期对象分配存储的内存池
+  // command_manager：注册并分派诊断命令
+  // telemetry_manager：注册可供上位机读取的遥测数据
+  // multiplex_protocol：多路复用协议
+  // bldc_servo：无刷电机伺服
   Impl(micro::Pool* pool,
        micro::CommandManager* command_manager,
        micro::TelemetryManager* telemetry_manager,
@@ -154,7 +154,7 @@ class BoardDebug::Impl {
     data_update_ = telemetry_manager->Register("board_debug", &data_); // 将 data_ 注册到遥测系统
   }
 
-  // 执行每毫秒调度一次的维护工作。
+  // 执行每毫秒调度一次的维护工作
   void PollMillisecond() {
     if (motor_cal_mode_ != kNoMotorCal) {
       DoCalibration();
@@ -165,8 +165,8 @@ class BoardDebug::Impl {
   }
 
   // Histogram 数据统计
-  // source：来源。
-  // spec：规格。
+  // source：来源
+  // spec：规格
   bool ParseHistogramChannel(HistogramSource* source, const std::string_view& spec) {
     // The format of this specification is a single character source:
     //
@@ -232,12 +232,12 @@ class BoardDebug::Impl {
       }
     }
 
-    size_t offset = 2;  // 偏移量。
+    size_t offset = 2;  // 偏移量
 
     if (spec.size() <= offset) { return false; }
 
     if (spec[2] >= '0' && spec[2] <= '9') {
-      const int ch = spec[2] - '0';  // 通道。
+      const int ch = spec[2] - '0';  // 通道
       // motor_config.sources / motor_position.sources are
       // std::array<..., kNumSources>; accepting digits >= kNumSources
       // would later index past the end of those arrays in
@@ -285,22 +285,22 @@ class BoardDebug::Impl {
             static_cast<uint32_t>(
                 motor_position.sources[commutation_source].compensated_value));
     const uint64_t cpr = motor_config.sources[commutation_source].cpr; // 编码器每圈计数值
-    // 位置原始。
+    // 位置原始
     const uint16_t position_raw =
         static_cast<uint16_t>(std::min<uint64_t>(65535, (raw * 65536ll) / cpr)); // 统一映射到0～65535
 
     if (cal_old_position_raw_) { // 编码器位置变化量
-      // 差值。
+      // 差值
       const int32_t delta =
           static_cast<int16_t>(position_raw - *cal_old_position_raw_);
       cal_position_delta_ += delta;
     }
-    const bool phase_complete = std::abs(cal_position_delta_) > 65536;  // 相位完成。
+    const bool phase_complete = std::abs(cal_position_delta_) > 65536;  // 相位完成
     cal_old_position_raw_ = position_raw;
 
     cal_count_++;
 
-    // 最大时间毫秒。
+    // 最大时间毫秒
     const float kMaxTimeMs =
         2.f * // margin
         2.f * // up and down
@@ -318,7 +318,7 @@ class BoardDebug::Impl {
       cal_response_ = {};
       motor_cal_mode_ = kNoMotorCal;
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kStopped;
 
       bldc_->Command(command); // 发送底层接口
@@ -361,7 +361,7 @@ class BoardDebug::Impl {
           cal_response_ = {};
           motor_cal_mode_ = kNoMotorCal;
 
-          BldcServo::CommandData command;  // 指令。
+          BldcServo::CommandData command;  // 指令
           command.mode = BldcServo::Mode::kStopped;
 
           bldc_->Command(command);
@@ -376,9 +376,9 @@ class BoardDebug::Impl {
     }
 
     if ((cal_count_ % 10) == 0 && !write_outstanding_) {
-      const auto& status = bldc_->status();  // 供调用方读取或更新的运行状态。
+      const auto& status = bldc_->status();  // 供调用方读取或更新的运行状态
 
-      // 电角度。
+      // 电角度
       const uint16_t theta =
           (motor_cal_mode_ == kPhaseUp ||
            motor_cal_mode_ == kPhaseDown) ?
@@ -405,11 +405,11 @@ class BoardDebug::Impl {
       case kPhaseUp: // fall through
       case kPhaseDown: {
         // speed of 1 is 1 electrical phase per second
-        const int kStep = static_cast<int>(cal_speed_ * 65536.0f / 1000.0f);  // 步长。
+        const int kStep = static_cast<int>(cal_speed_ * 65536.0f / 1000.0f);  // 步长
 
         cal_phase_ += ((motor_cal_mode_ == kPhaseUp) ? 1 : -1) * kStep;
 
-        BldcServo::CommandData command;  // 指令。
+        BldcServo::CommandData command;  // 指令
         command.mode = BldcServo::Mode::kVoltageFoc;// 电压 FOC 校准
 
         command.theta = (cal_phase_ / 65536.0f) * 2.0f * kPi; // 通过不断改变 theta，使定子磁场旋转
@@ -419,7 +419,7 @@ class BoardDebug::Impl {
       }
       case kCurrentPhaseUp: // fall through
       case kCurrentPhaseDown: {
-        BldcServo::CommandData command;  // 指令。
+        BldcServo::CommandData command;  // 指令
         command.mode = BldcServo::Mode::kPosition; // 电流控制模式校准
         command.position = std::numeric_limits<float>::quiet_NaN(); // 位置控制
         command.velocity =
@@ -437,31 +437,31 @@ class BoardDebug::Impl {
     }
   }
 
-  // 采集零电流读数，用于确定电流通道的偏移。
+  // 采集零电流读数，用于确定电流通道的偏移
   void DoCurrentCalibration() {
 
   }
 
   // 调试命令入口
   // 如，d dq 1.0 2.0 = cmd_text = dq 参数1 = 1.0 参数2 = 2.0
-  // message：消息。
-  // response：响应。
+  // message：消息
+  // response：响应
   void HandleCommand(const std::string_view& message,
                      const micro::CommandManager::Response& response) {
-    base::Tokenizer tokenizer(message, " ");  // 命令分词器。
-    const auto cmd_text = tokenizer.next();  // 指令文本。
+    base::Tokenizer tokenizer(message, " ");  // 命令分词器
+    const auto cmd_text = tokenizer.next();  // 指令文本
     if (cmd_text == "led") { // LED 控制
-      const auto which_led = tokenizer.next();  // 选择的指示灯。
-      const auto state = tokenizer.next();  // 本次操作读取或更新的运行状态。
+      const auto which_led = tokenizer.next();  // 选择的指示灯
+      const auto state = tokenizer.next();  // 本次操作读取或更新的运行状态
 
       if (which_led.empty() || state.empty()) {
         WriteMessage(response, "ERR invalid led command\r\n");
         return;
       }
 
-      DigitalOut* const led = (which_led == "1") ? &led1_ : &led2_;  // 指示灯。
-      bool* const led_state = (which_led == "1") ? &data_.led1 : &data_.led2;  // 指示灯状态。
-      const bool value = (state != "0");  // 待设置或检查的逻辑值。
+      DigitalOut* const led = (which_led == "1") ? &led1_ : &led2_;  // 指示灯
+      bool* const led_state = (which_led == "1") ? &data_.led1 : &data_.led2;  // 指示灯状态
+      const bool value = (state != "0");  // 待设置或检查的逻辑值
 
       *led = !value;  // Our LEDs are active low.
       *led_state = value;
@@ -472,7 +472,7 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "stop") {
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kStopped;
 
       bldc_->Command(command);
@@ -481,16 +481,16 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "raw") {
-      const auto maybe_pwm1 = Strtof(tokenizer.next());  // 解析或查找得到的可选 PWM1。
-      const auto maybe_pwm2 = Strtof(tokenizer.next());  // 解析或查找得到的可选 PWM2。
-      const auto maybe_pwm3 = Strtof(tokenizer.next());  // 解析或查找得到的可选 PWM3。
+      const auto maybe_pwm1 = Strtof(tokenizer.next());  // 解析或查找得到的可选 PWM1
+      const auto maybe_pwm2 = Strtof(tokenizer.next());  // 解析或查找得到的可选 PWM2
+      const auto maybe_pwm3 = Strtof(tokenizer.next());  // 解析或查找得到的可选 PWM3
 
       if (!maybe_pwm1 || !maybe_pwm2 || !maybe_pwm3) {
         WriteMessage(response, "ERR missing pwm value\r\n");
         return;
       }
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kPwm;
       command.pwm.a = *maybe_pwm1;
       command.pwm.b = *maybe_pwm2;
@@ -502,19 +502,19 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "pwm") {
-      const auto maybe_phase = Strtof(tokenizer.next());  // 解析或查找得到的可选相位。
-      const auto maybe_magnitude = Strtof(tokenizer.next());  // 解析或查找得到的可选幅值。
-      const auto maybe_phase_rate = Strtof(tokenizer.next());  // 解析或查找得到的可选相位速率。
+      const auto maybe_phase = Strtof(tokenizer.next());  // 解析或查找得到的可选相位
+      const auto maybe_magnitude = Strtof(tokenizer.next());  // 解析或查找得到的可选幅值
+      const auto maybe_phase_rate = Strtof(tokenizer.next());  // 解析或查找得到的可选相位速率
 
       if (!maybe_phase || !maybe_magnitude) {
         WriteMessage(response, "ERR missing phase or mag\r\n");
         return;
       }
 
-      const float phase = *maybe_phase;  // 相位。
-      const float magnitude = *maybe_magnitude;  // 幅值。
+      const float phase = *maybe_phase;  // 相位
+      const float magnitude = *maybe_magnitude;  // 幅值
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kVoltageFoc;
 
       command.theta = phase;
@@ -530,7 +530,7 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "cal") {
-      const auto magnitude_str = tokenizer.next();  // 幅值字符串。
+      const auto magnitude_str = tokenizer.next();  // 幅值字符串
 
       if (magnitude_str.empty()) {
         WriteMessage(response, "ERR missing mag\r\n");
@@ -540,14 +540,14 @@ class BoardDebug::Impl {
       cal_speed_ = 1.0f;
 
       while (tokenizer.remaining().size()) {
-        const auto token = tokenizer.next();  // 词元。
+        const auto token = tokenizer.next();  // 词元
 
         // We accept optional arguments, each prefixed by a single character.
 
         if (token.size() < 1) { continue; }
-        const char option = token[0];  // 选项。
+        const char option = token[0];  // 选项
 
-        const auto maybe_value = Strtof(&token[1]);  // 解析或查找得到的可选数值。
+        const auto maybe_value = Strtof(&token[1]);  // 解析或查找得到的可选数值
         if (!maybe_value) {
           WriteMessage(response, "ERR unknown cal option\r\n");
           return;
@@ -567,7 +567,7 @@ class BoardDebug::Impl {
 
       // Do we at least have a rotor level home on our commutation
       // source?
-      const auto& motor_position = bldc_->motor_position();  // 电机位置。
+      const auto& motor_position = bldc_->motor_position();  // 电机位置
       if (motor_position.error != MotorPosition::Status::kNone) {
         WriteMessage(response, "ERR encoder configuration error\r\n");
         return;
@@ -585,7 +585,7 @@ class BoardDebug::Impl {
       cal_old_position_raw_.reset();
       cal_position_delta_ = 0;
 
-      const auto maybe_magnitude = Strtof(magnitude_str);  // 解析或查找得到的可选幅值。
+      const auto maybe_magnitude = Strtof(magnitude_str);  // 解析或查找得到的可选幅值
       if (!maybe_magnitude) {
         WriteMessage(response, "ERR malformed mag\r\n");
         return;
@@ -605,12 +605,12 @@ class BoardDebug::Impl {
       cal_magnitude_ = 0.0f;
 
       while (tokenizer.remaining().size()) {
-        const auto token = tokenizer.next();  // 词元。
+        const auto token = tokenizer.next();  // 词元
 
         if (token.size() < 1) { continue; }
-        const char option = token[0];  // 选项。
+        const char option = token[0];  // 选项
 
-        const auto maybe_value = Strtof(&token[1]);  // 解析或查找得到的可选数值。
+        const auto maybe_value = Strtof(&token[1]);  // 解析或查找得到的可选数值
         if (!maybe_value) {
           WriteMessage(response, "ERR unknown cali option\r\n");
           return;
@@ -634,7 +634,7 @@ class BoardDebug::Impl {
 
       // Do we at least have a rotor level home on our commutation
       // source?
-      const auto& motor_position = bldc_->motor_position();  // 电机位置。
+      const auto& motor_position = bldc_->motor_position();  // 电机位置
       if (motor_position.error != MotorPosition::Status::kNone) {
         WriteMessage(response, "ERR encoder configuration error\r\n");
         return;
@@ -659,16 +659,16 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "v") { // 三相电压
-      const auto maybe_a = Strtof(tokenizer.next());  // 解析或查找得到的可选 a。
-      const auto maybe_b = Strtof(tokenizer.next());  // 解析或查找得到的可选 b。
-      const auto maybe_c = Strtof(tokenizer.next());  // 解析或查找得到的可选 c。
+      const auto maybe_a = Strtof(tokenizer.next());  // 解析或查找得到的可选 a
+      const auto maybe_b = Strtof(tokenizer.next());  // 解析或查找得到的可选 b
+      const auto maybe_c = Strtof(tokenizer.next());  // 解析或查找得到的可选 c
 
       if (!maybe_a || !maybe_b || !maybe_c) {
         WriteMessage(response, "ERR missing a/b/c voltage\r\n");
         return;
       }
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kVoltage;
       command.phase_v.a = *maybe_a;
       command.phase_v.b = *maybe_b;
@@ -680,18 +680,18 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "vdq") {
-      const auto maybe_d = Strtof(tokenizer.next());  // 解析或查找得到的可选 d。
-      const auto maybe_q = Strtof(tokenizer.next());  // 解析或查找得到的可选 q。
+      const auto maybe_d = Strtof(tokenizer.next());  // 解析或查找得到的可选 d
+      const auto maybe_q = Strtof(tokenizer.next());  // 解析或查找得到的可选 q
 
       if (!maybe_d || !maybe_q) {
         WriteMessage(response, "ERR missing d/q voltage\r\n");
         return;
       }
 
-      const float d_V = *maybe_d;  // d 轴电压，单位为伏特。
-      const float q_V = *maybe_q;  // q 轴电压，单位为伏特。
+      const float d_V = *maybe_d;  // d 轴电压，单位为伏特
+      const float q_V = *maybe_q;  // q 轴电压，单位为伏特
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kVoltageDq;
 
       command.d_V = d_V;
@@ -703,18 +703,18 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "dq") {
-      const auto maybe_d = Strtof(tokenizer.next());  // 解析或查找得到的可选 d。
-      const auto maybe_q = Strtof(tokenizer.next());  // 解析或查找得到的可选 q。
+      const auto maybe_d = Strtof(tokenizer.next());  // 解析或查找得到的可选 d
+      const auto maybe_q = Strtof(tokenizer.next());  // 解析或查找得到的可选 q
 
       if (!maybe_d || !maybe_q) {
         WriteMessage(response, "ERR missing d/q current\r\n");
         return;
       }
 
-      const float d = *maybe_d;  // 调试命令指定的 d 轴分量。
-      const float q = *maybe_q;  // 调试命令指定的 q 轴分量。
+      const float d = *maybe_d;  // 调试命令指定的 d 轴分量
+      const float q = *maybe_q;  // 调试命令指定的 q 轴分量
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kCurrent;
 
       command.i_d_A = d;
@@ -727,9 +727,9 @@ class BoardDebug::Impl {
 
     // 目标位置、速度、力矩
     if (cmd_text == "pos" || cmd_text == "tmt" || cmd_text == "zero") {
-      const auto maybe_pos = Strtof(tokenizer.next());  // 解析或查找得到的可选位置。
-      const auto maybe_vel = Strtof(tokenizer.next());  // 解析或查找得到的可选速度。
-      const auto maybe_max_t = Strtof(tokenizer.next());  // 解析或查找得到的可选最大 t。
+      const auto maybe_pos = Strtof(tokenizer.next());  // 解析或查找得到的可选位置
+      const auto maybe_vel = Strtof(tokenizer.next());  // 解析或查找得到的可选速度
+      const auto maybe_max_t = Strtof(tokenizer.next());  // 解析或查找得到的可选最大 t
 
       if (!maybe_pos ||
           !maybe_vel ||
@@ -738,11 +738,11 @@ class BoardDebug::Impl {
         return;
       }
 
-      const float pos = *maybe_pos;  // 位置。
-      const float vel = *maybe_vel;  // 速度。
-      const float max_t = *maybe_max_t;  // t 上限。
+      const float pos = *maybe_pos;  // 位置
+      const float vel = *maybe_vel;  // 速度
+      const float max_t = *maybe_max_t;  // t 上限
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       // We default to no timeout for debug commands.
       command.timeout_s = std::numeric_limits<float>::quiet_NaN();
 
@@ -767,9 +767,9 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "within") { // 位置范围限制
-      const auto maybe_min = Strtof(tokenizer.next());  // 解析或查找得到的可选允许范围的下界。
-      const auto maybe_max = Strtof(tokenizer.next());  // 解析或查找得到的可选允许范围的上界。
-      const auto maybe_max_t = Strtof(tokenizer.next());  // 解析或查找得到的可选最大 t。
+      const auto maybe_min = Strtof(tokenizer.next());  // 解析或查找得到的可选允许范围的下界
+      const auto maybe_max = Strtof(tokenizer.next());  // 解析或查找得到的可选允许范围的上界
+      const auto maybe_max_t = Strtof(tokenizer.next());  // 解析或查找得到的可选最大 t
 
       if (!maybe_min ||
           !maybe_max ||
@@ -778,11 +778,11 @@ class BoardDebug::Impl {
         return;
       }
 
-      const float min_pos = *maybe_min;  // 位置下限。
-      const float max_pos = *maybe_max;  // 位置上限。
-      const float max_t = *maybe_max_t;  // t 上限。
+      const float min_pos = *maybe_min;  // 位置下限
+      const float max_pos = *maybe_max;  // 位置上限
+      const float max_t = *maybe_max_t;  // t 上限
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.timeout_s = std::numeric_limits<float>::quiet_NaN();
 
       if (!ParseOptions(&command, &tokenizer, "pditfb")) {
@@ -803,8 +803,8 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "ind") { // 电感测量
-      const auto maybe_volt = Strtof(tokenizer.next());  // 解析或查找得到的可选电压。
-      const auto maybe_period = Strtof(tokenizer.next());  // 解析或查找得到的可选周期。
+      const auto maybe_volt = Strtof(tokenizer.next());  // 解析或查找得到的可选电压
+      const auto maybe_period = Strtof(tokenizer.next());  // 解析或查找得到的可选周期
 
       if (!maybe_volt ||
           !maybe_period) {
@@ -812,19 +812,19 @@ class BoardDebug::Impl {
         return;
       }
 
-      const float volt = *maybe_volt;  // 电压。
+      const float volt = *maybe_volt;  // 电压
       // Validate as a wide integer first.  meas_ind_period is int8_t,
       // so anything outside [1, 127] would otherwise wrap silently
       // (e.g. 300 -> 44) or trigger the misleading "must > 0" error.
-      const int period_int = static_cast<int>(*maybe_period);  // 周期整数。
+      const int period_int = static_cast<int>(*maybe_period);  // 周期整数
       if (period_int <= 0 ||
           period_int > std::numeric_limits<int8_t>::max()) {
         WriteMessage(response, "ERR period must be in 1..127\r\n");
         return;
       }
-      const int8_t period = static_cast<int8_t>(period_int);  // 周期。
+      const int8_t period = static_cast<int8_t>(period_int);  // 周期
 
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
 
       if (!ParseOptions(&command, &tokenizer, "obq")) {
         WriteMessage(response, "ERR unknown option\r\n");
@@ -843,7 +843,7 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "brake") {
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kBrake;
       bldc_->Command(command);
       WriteOk(response);
@@ -851,13 +851,13 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "exact" || cmd_text == "index" /* deprecated */) {
-      const auto maybe_pos = Strtof(tokenizer.next());  // 解析或查找得到的可选位置。
+      const auto maybe_pos = Strtof(tokenizer.next());  // 解析或查找得到的可选位置
       if (!maybe_pos) {
         WriteMessage(response, "ERR missing index value\r\n");
         return;
       }
 
-      const float index_value = *maybe_pos;  // 索引数值。
+      const float index_value = *maybe_pos;  // 索引数值
 
       bldc_->SetOutputPosition(index_value);
 
@@ -866,11 +866,11 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "nearest" || cmd_text == "rezero" /* deprecated */) {
-      BldcServo::CommandData command;  // 指令。
+      BldcServo::CommandData command;  // 指令
       command.mode = BldcServo::Mode::kStopped;
 
-      const auto maybe_pos_value = Strtof(tokenizer.next());  // 解析或查找得到的可选位置数值。
-      // 重新设零数值。
+      const auto maybe_pos_value = Strtof(tokenizer.next());  // 解析或查找得到的可选位置数值
+      // 重新设零数值
       const float rezero_value =
           !maybe_pos_value ? 0.0f :
           *maybe_pos_value;
@@ -882,19 +882,19 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "cfg-set-output") {
-      const auto maybe_pos_value = Strtof(tokenizer.next());  // 解析或查找得到的可选位置数值。
-      // 设置数值。
+      const auto maybe_pos_value = Strtof(tokenizer.next());  // 解析或查找得到的可选位置数值
+      // 设置数值
       const float set_value =
           !maybe_pos_value ? 0.0f :
           *maybe_pos_value;
 
       // Get us within 1 revolution.
-      auto* const config = bldc_->motor_position_config();  // 本模块使用的配置。
+      auto* const config = bldc_->motor_position_config();  // 本模块使用的配置
       config->output.offset = 0.0f;
       bldc_->SetOutputPositionNearest(set_value);
 
-      const float cur_output = bldc_->motor_position().position;  // 电流输出。
-      const float error = set_value - cur_output;  // 记录本次操作的错误状态。
+      const float cur_output = bldc_->motor_position().position;  // 电流输出
+      const float error = set_value - cur_output;  // 记录本次操作的错误状态
 
       config->output.offset += error * config->output.sign;
 
@@ -934,10 +934,10 @@ class BoardDebug::Impl {
       hist_xmin_ = 0.0f;
       hist_xmax_ = 1.0f;
 
-      bool err = false;  // 误差。
+      bool err = false;  // 误差
 
       while (true) {
-        const auto maybe_option = tokenizer.next();  // 解析或查找得到的可选选项。
+        const auto maybe_option = tokenizer.next();  // 解析或查找得到的可选选项
         if (maybe_option.empty()) { break; }
 
         // Try to parse this.
@@ -946,7 +946,7 @@ class BoardDebug::Impl {
         } else if (maybe_option[0] == 'y') {
           err |= ParseHistogramChannel(&hist_y_source_, maybe_option);
         } else if (maybe_option[0] == 'm') {
-          // 解析或查找得到的可选直方图横轴最小值。
+          // 解析或查找得到的可选直方图横轴最小值
           const auto maybe_hist_xmin = Strtof(&maybe_option[1]);
           if (!maybe_hist_xmin) {
             err = true;
@@ -954,7 +954,7 @@ class BoardDebug::Impl {
             hist_xmin_ = *maybe_hist_xmin;
           }
         } else if (maybe_option[0] == 'M') {
-          // 解析或查找得到的可选直方图横轴最大值。
+          // 解析或查找得到的可选直方图横轴最大值
           const auto maybe_hist_xmax = Strtof(&maybe_option[1]);
           if (!maybe_hist_xmax) {
             err = true;
@@ -986,7 +986,7 @@ class BoardDebug::Impl {
       // Stop adding more things.
       histogram_active_ = false;
 
-      // 当前遍历位置的索引。
+      // 当前遍历位置的索引
       for (size_t i = 0; i < kHistogramBinCount; i++) {
         histogram_values_[i] /= histogram_counts_[i];
       }
@@ -1005,7 +1005,7 @@ class BoardDebug::Impl {
     }
 
     if (cmd_text == "stack") { // 测试异常和栈相关故障
-      volatile int* ptr = {};  // 当前访问位置的指针。
+      volatile int* ptr = {};  // 当前访问位置的指针
       *ptr = 45;
       Recurse(10000);
       WriteOk(response);
@@ -1026,7 +1026,7 @@ class BoardDebug::Impl {
 
       // Use indirect call to avoid linker warning about branch to
       // absolute symbol on Thumb-only CPU (GCC 15+).
-      // 跳转到引导程序入口的函数指针。
+      // 跳转到引导程序入口的函数指针
       void (*volatile boot_fn)(uint8_t, USART_TypeDef*, GPIO_TypeDef*, int) =
           MultiplexBootloader;
       boot_fn(multiplex_protocol_->config()->id, USART1, GPIOA, 8);
@@ -1037,13 +1037,13 @@ class BoardDebug::Impl {
     WriteMessage(response, "ERR unknown command\r\n");
   }
 
-  // 采集一组调试数据并计入相应的直方图区间。
-  // source：来源。
-  // x_axis：x 轴。
+  // 采集一组调试数据并计入相应的直方图区间
+  // source：来源
+  // x_axis：x 轴
   float SampleHistogram(HistogramSource* source, bool x_axis) {
-    // 解析或查找得到的可选限值 x。
+    // 解析或查找得到的可选限值 x
     auto maybe_limit_x =
-        // value：处理中的数值。
+        // value：处理中的数值
         [&](float value) {
           if (!x_axis) { return value; }
           if (value < 0.0f) { return 0.0f; }
@@ -1051,15 +1051,15 @@ class BoardDebug::Impl {
           return value;
         };
 
-    const auto& motor_position = bldc_->motor_position();  // 电机位置。
-    const auto& motor_config = *bldc_->motor_position_config();  // 电机配置。
-    // 编码器每圈的计数。
+    const auto& motor_position = bldc_->motor_position();  // 电机位置
+    const auto& motor_config = *bldc_->motor_position_config();  // 电机配置
+    // 编码器每圈的计数
     const float cpr = static_cast<float>(
         motor_config.sources[source->encoder_channel].cpr);
-    const auto& encoder = motor_position.sources[source->encoder_channel];  // 编码器。
-    const auto& bldc_status = bldc_->status();  // 无刷电机状态。
+    const auto& encoder = motor_position.sources[source->encoder_channel];  // 编码器
+    const auto& bldc_status = bldc_->status();  // 无刷电机状态
 
-    // 处理中的数值。
+    // 处理中的数值
     const float value =
         [&]() {
           switch (source->type) {
@@ -1104,14 +1104,14 @@ class BoardDebug::Impl {
       return maybe_limit_x(value);
     }
 
-    const float old_value = source->old_value;  // 更新前的数值。
+    const float old_value = source->old_value;  // 更新前的数值
     source->old_value = value;
 
     if (histogram_count_ms_ == 0) {
       return 0.0f;
     } else {
-      const float velocity = value - old_value;  // 速度。
-      // 折返后。
+      const float velocity = value - old_value;  // 速度
+      // 折返后
       const float wrapped = HistogramSource::IsCyclic(source->type) ?
           MotorPosition::WrapBalancedCpr(velocity, 1.0) : velocity;
       return maybe_limit_x(wrapped * 1e3f);
@@ -1122,15 +1122,15 @@ class BoardDebug::Impl {
   void DoHistogram() {
     // 获得 X 和 Y 两个数据
     const float x_value = SampleHistogram(&hist_x_source_, true);
-    const float y_value = SampleHistogram(&hist_y_source_, false);  // y 数值。
+    const float y_value = SampleHistogram(&hist_y_source_, false);  // y 数值
 
     if (histogram_count_ms_ == 0) {
       // Start with everything at 0.  We don't count a sample this
       // first time, so that any numerically differentiated values
       // will be valid.
-      // 处理中的数值。
+      // 处理中的数值
       for (auto& value : histogram_values_) { value = 0; }
-      // 处理中的数值。
+      // 处理中的数值
       for (auto& value : histogram_counts_) { value = 0; }
     } else {
       if (x_value >= hist_xmin_ && x_value <= hist_xmax_) {
@@ -1138,7 +1138,7 @@ class BoardDebug::Impl {
         const float scaled_x = (x_value - hist_xmin_) / (hist_xmax_ - hist_xmin_);
         // And after that, we update the current state with a
         // complementary filter.
-        // 索引，用于选择当前元素或通道。
+        // 索引，用于选择当前元素或通道
         const int index =
             std::max<int>(
                 0, std::min<int>(
@@ -1157,8 +1157,8 @@ class BoardDebug::Impl {
     histogram_count_ms_++;
   }
 
-  // 将采样直方图编码并输出到调试响应流。
-  // offset：偏移量。
+  // 将采样直方图编码并输出到调试响应流
+  // offset：偏移量
   void EmitHistogramResponse(size_t offset) {
     if (offset >= histogram_values_.size()) {
       WriteOk(histogram_response_);
@@ -1177,51 +1177,51 @@ class BoardDebug::Impl {
                });
   }
 
-  // 按指定深度递归，用于调试栈行为。
-  // count：正在累计或遍历的数量。
+  // 按指定深度递归，用于调试栈行为
+  // count：正在累计或遍历的数量
   void Recurse(int count) {
-    // value：处理中的数值。
+    // value：处理中的数值
     recurse(count, [this](int value) { this->Recurse(value - 1); });
   }
 
-  // 写入成功。
-  // response：响应。
+  // 写入成功
+  // response：响应
   void WriteOk(const micro::CommandManager::Response& response) {
     WriteMessage(response, "OK\r\n");
   }
 
-  // 写入消息。
-  // response：响应。
-  // message：消息。
+  // 写入消息
+  // response：响应
+  // message：消息
   void WriteMessage(const micro::CommandManager::Response& response,
                     const std::string_view& message) {
     AsyncWrite(*response.stream, message, response.callback);
   }
 
   struct Data {
-    bool led1 = false;  // 指示灯 1。
-    bool led2 = false;  // 指示灯 2。
+    bool led1 = false;  // 指示灯 1
+    bool led2 = false;  // 指示灯 2
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(led1));
       a->Visit(MJ_NVP(led2));
     }
   };
 
-  Data data_;  // 数据。
-  base::inplace_function<void()> data_update_;  // 数据更新。
+  Data data_;  // 数据
+  base::inplace_function<void()> data_update_;  // 数据更新
 
-  DigitalOut led1_{g_hw_pins.debug_led1, 1};  // 指示灯 1。
-  DigitalOut led2_{g_hw_pins.power_led};  // 指示灯 2。
+  DigitalOut led1_{g_hw_pins.debug_led1, 1};  // 指示灯 1
+  DigitalOut led2_{g_hw_pins.power_led};  // 指示灯 2
 
-  multiplex::MicroServer* multiplex_protocol_;  // 多路复用协议。
-  BldcServo* const bldc_;  // 无刷电机。
+  multiplex::MicroServer* multiplex_protocol_;  // 多路复用协议
+  BldcServo* const bldc_;  // 无刷电机
 
-  char out_message_[64] = {};  // 输出消息。
+  char out_message_[64] = {};  // 输出消息
 
-  micro::CommandManager::Response cal_response_;  // 校准响应。
+  micro::CommandManager::Response cal_response_;  // 校准响应
 
   enum MotorCalMode {
     kNoMotorCal,
@@ -1230,19 +1230,19 @@ class BoardDebug::Impl {
     kCurrentPhaseUp, // 电流模式正向相位校准
     kCurrentPhaseDown,
   };
-  MotorCalMode motor_cal_mode_ = kNoMotorCal;  // 电机校准模式。
-  uint16_t cal_phase_ = 0;  // 校准相位。
-  uint32_t cal_count_ = 0;  // 校准计数。
-  std::optional<uint16_t> cal_old_position_raw_;  // 校准先前位置原始。
-  int32_t cal_position_delta_ = 0;  // 校准位置差值。
-  float cal_magnitude_ = 0.0f;  // 校准幅值。
-  float cal_speed_ = 1.0f;  // 校准转速。
-  bool write_outstanding_ = false;  // 写入等待完成。
+  MotorCalMode motor_cal_mode_ = kNoMotorCal;  // 电机校准模式
+  uint16_t cal_phase_ = 0;  // 校准相位
+  uint32_t cal_count_ = 0;  // 校准计数
+  std::optional<uint16_t> cal_old_position_raw_;  // 校准先前位置原始
+  int32_t cal_position_delta_ = 0;  // 校准位置差值
+  float cal_magnitude_ = 0.0f;  // 校准幅值
+  float cal_speed_ = 1.0f;  // 校准转速
+  bool write_outstanding_ = false;  // 写入等待完成
 
-  micro::CommandManager::Response histogram_response_;  // 直方图响应。
+  micro::CommandManager::Response histogram_response_;  // 直方图响应
 
-  bool histogram_active_ = false;  // 直方图有效。
-  uint32_t histogram_count_ms_ = 0;  // 直方图计数，单位为毫秒。
+  bool histogram_active_ = false;  // 直方图有效
+  uint32_t histogram_count_ms_ = 0;  // 直方图计数，单位为毫秒
 
   struct HistogramSource {
     enum Type {
@@ -1266,8 +1266,8 @@ class BoardDebug::Impl {
       kPositionErrorRate,
     };
 
-    // 判断该数据源是否具有周期回绕特性。
-    // t：要判断是否会周期回绕的数据源类型。
+    // 判断该数据源是否具有周期回绕特性
+    // t：要判断是否会周期回绕的数据源类型
     static bool IsCyclic(Type t) {
       switch (t) {
         case kNone:
@@ -1289,33 +1289,33 @@ class BoardDebug::Impl {
       return false;
     }
 
-    Type type = kNone;  // 类型。
-    bool derivative = false;  // 导数。
-    int encoder_channel = 0;  // 编码器通道。
+    Type type = kNone;  // 类型
+    bool derivative = false;  // 导数
+    int encoder_channel = 0;  // 编码器通道
 
     // State used for the numerically differentiated encoder options.
-    float old_value = 0.0f;  // 更新前的数值。
+    float old_value = 0.0f;  // 更新前的数值
   };
 
-  HistogramSource hist_x_source_;  // 直方图 x 来源。
-  HistogramSource hist_y_source_;  // 直方图 y 来源。
+  HistogramSource hist_x_source_;  // 直方图 x 来源
+  HistogramSource hist_y_source_;  // 直方图 y 来源
 
   // Record x positions only between these two values, scaled
   // accordingly.
-  float hist_xmin_ = 0.0f;  // 直方图横轴最小值。
-  float hist_xmax_ = 1.0f;  // 直方图横轴最大值。
+  float hist_xmin_ = 0.0f;  // 直方图横轴最小值
+  float hist_xmax_ = 1.0f;  // 直方图横轴最大值
 
-  static constexpr size_t kHistogramBinCount = 128;  // 直方图分箱计数。
-  std::array<float, kHistogramBinCount> histogram_values_ = {};  // 直方图数值。
-  std::array<uint16_t, kHistogramBinCount> histogram_counts_ = {};  // 直方图计数。
+  static constexpr size_t kHistogramBinCount = 128;  // 直方图分箱计数
+  std::array<float, kHistogramBinCount> histogram_values_ = {};  // 直方图数值
+  std::array<uint16_t, kHistogramBinCount> histogram_counts_ = {};  // 直方图计数
 };
 
 // 构造函数初始化(内存池、命令管理器、遥测管理器、Multiplex 通信服务、电机控制对象)
-// pool：为长生命周期对象分配存储的内存池。
-// command_manager：注册并分派诊断命令。
-// telemetry_manager：注册可供上位机读取的遥测数据。
-// micro_server：微型服务。
-// bldc_servo：无刷电机伺服。
+// pool：为长生命周期对象分配存储的内存池
+// command_manager：注册并分派诊断命令
+// telemetry_manager：注册可供上位机读取的遥测数据
+// micro_server：微型服务
+// bldc_servo：无刷电机伺服
 BoardDebug::BoardDebug(micro::Pool* pool,
                        micro::CommandManager* command_manager,
                        micro::TelemetryManager* telemetry_manager,
@@ -1324,10 +1324,10 @@ BoardDebug::BoardDebug(micro::Pool* pool,
     : impl_(pool, pool, command_manager, telemetry_manager,
             micro_server, bldc_servo) {}
 
-// 结束 BoardDebug 实例的生命周期。
+// 结束 BoardDebug 实例的生命周期
 BoardDebug::~BoardDebug() {}
 
-// 执行每毫秒调度一次的维护工作。
+// 执行每毫秒调度一次的维护工作
 void BoardDebug::PollMillisecond() { impl_->PollMillisecond(); }
 
 }

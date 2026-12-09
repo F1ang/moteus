@@ -45,12 +45,12 @@ struct Spi {/* SPI编码器 */
 
       kNumModes,
     };
-    Mode mode = kBoardDefault;  // 模式。
-    uint32_t rate_hz = 12000000;  // 更新频率，单位为赫兹。
+    Mode mode = kBoardDefault;  // 模式
+    uint32_t rate_hz = 12000000;  // 更新频率，单位为赫兹
 
     // For now, only the MA732/MA600 uses these.
-    uint16_t filter_us = 64;  // 滤波，单位为微秒。
-    uint8_t bct = 0;  // MA 系列编码器的磁场修正配置值。
+    uint16_t filter_us = 64;  // 滤波，单位为微秒
+    uint8_t bct = 0;  // MA 系列编码器的磁场修正配置值
 
     enum Trim {
       kNone,
@@ -60,10 +60,10 @@ struct Spi {/* SPI编码器 */
       // For tracking the number of possible enumerations.
       kSize,
     };
-    Trim trim = kNone;  // 微调。
+    Trim trim = kNone;  // 微调
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(mode));
       a->Visit(MJ_NVP(rate_hz));
@@ -73,16 +73,16 @@ struct Spi {/* SPI编码器 */
     }
   };
   struct Status {
-    bool active = false;  // 有效。
-    uint32_t value = 0;  // 处理中的数值。
-    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
+    bool active = false;  // 有效
+    uint32_t value = 0;  // 处理中的数值
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数
 
-    uint8_t ic_pz_bits = 0;  // icpz 位。
+    uint8_t ic_pz_bits = 0;  // icpz 位
 
-    uint16_t checksum_errors = 0;  // 未通过校验和检查的累计次数。
+    uint16_t checksum_errors = 0;  // 未通过校验和检查的累计次数
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(value));
@@ -108,14 +108,14 @@ struct UartEncoder {/* UART编码器 */
 
       kNumModes,
     };
-    Mode mode = kBoardDefault;  // 模式。
+    Mode mode = kBoardDefault;  // 模式
 
-    int32_t baud_rate = MOTEUS_UART_DEFAULT_COMMAND_BAUD_RATE;  // 串行链路的波特率。
-    int32_t poll_rate_us = 100;  // 两次外设轮询之间的目标间隔，单位为微秒。
-    uint8_t cui_amt21_address = 0x54;  // cuiamt21 地址。
+    int32_t baud_rate = MOTEUS_UART_DEFAULT_COMMAND_BAUD_RATE;  // 串行链路的波特率
+    int32_t poll_rate_us = 100;  // 两次外设轮询之间的目标间隔，单位为微秒
+    uint8_t cui_amt21_address = 0x54;  // cuiamt21 地址
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(mode));
       a->Visit(MJ_NVP(baud_rate));
@@ -125,17 +125,17 @@ struct UartEncoder {/* UART编码器 */
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    uint32_t value = 0;  // 处理中的数值。
-    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
+    bool active = false;  // 有效
+    uint32_t value = 0;  // 处理中的数值
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数
 
-    bool aksim2_err = false;  // AksIM-2 应答中的低有效错误位。
-    bool aksim2_warn = false;  // AksIM-2 应答中的警告位。
-    uint16_t aksim2_status = 0;  // aksim2 状态。
-    uint16_t checksum_errors = 0;  // 未通过校验和检查的累计次数。
+    bool aksim2_err = false;  // AksIM-2 应答中的低有效错误位
+    bool aksim2_warn = false;  // AksIM-2 应答中的警告位
+    uint16_t aksim2_status = 0;  // aksim2 状态
+    uint16_t checksum_errors = 0;  // 未通过校验和检查的累计次数
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(value));
@@ -151,11 +151,11 @@ struct UartEncoder {/* UART编码器 */
 
 struct Quadrature { /* AB相编码器 */
   struct Config {
-    bool enabled = false;  // 已启用。
-    uint32_t cpr = 16384;  // 编码器每圈的计数。
+    bool enabled = false;  // 已启用
+    uint32_t cpr = 16384;  // 编码器每圈的计数
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(enabled));
       a->Visit(MJ_NVP(cpr));
@@ -163,13 +163,13 @@ struct Quadrature { /* AB相编码器 */
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    uint8_t pins = 0;  // 引脚。
-    uint32_t value = 0;  // 处理中的数值。
-    uint16_t error = 0;  // 记录本次操作的错误状态。
+    bool active = false;  // 有效
+    uint8_t pins = 0;  // 引脚
+    uint32_t value = 0;  // 处理中的数值
+    uint16_t error = 0;  // 记录本次操作的错误状态
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(pins));
@@ -181,15 +181,15 @@ struct Quadrature { /* AB相编码器 */
 
 struct Hall {/* HALL编码器 */
   struct Config {
-    bool enabled = false;  // 已启用。
-    uint8_t polarity = 0;  // 极性。
+    bool enabled = false;  // 已启用
+    uint8_t polarity = 0;  // 极性
     // Enable the hall input filter.  Only supported on hardware that
     // wires the filter to the shared I/O expander (e.g. aux2 on the
     // moteus-r5); requesting it elsewhere is a configuration error.
-    bool filt = false;  // 滤波后。
+    bool filt = false;  // 滤波后
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(enabled));
       a->Visit(MJ_NVP(polarity));
@@ -198,14 +198,14 @@ struct Hall {/* HALL编码器 */
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    uint8_t bits = 0;  // 参与本次操作的位集合。
-    uint8_t count = 0;  // 正在累计或遍历的数量。
-    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
-    uint16_t error = 0;  // 记录本次操作的错误状态。
+    bool active = false;  // 有效
+    uint8_t bits = 0;  // 参与本次操作的位集合
+    uint8_t count = 0;  // 正在累计或遍历的数量
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数
+    uint16_t error = 0;  // 记录本次操作的错误状态
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(bits));
@@ -225,22 +225,22 @@ struct Hall {/* HALL编码器 */
   //
   // Ensure that we accept the first change after startup, no matter
   // how many bits have changed, but looking at the prior active flag.
-  // 用新的霍尔扇区读数更新换相位置。
-  // raw_bits：原始位。
-  // polarity：极性。
-  // status：供调用方读取或更新的运行状态。
+  // 用新的霍尔扇区读数更新换相位置
+  // raw_bits：原始位
+  // polarity：极性
+  // status：供调用方读取或更新的运行状态
   static void ApplyHallReading(
       uint8_t raw_bits, uint8_t polarity, Status* status) {
-    const bool first_sample = !status->active;  // 标记首次收到样本的状态。
+    const bool first_sample = !status->active;  // 标记首次收到样本的状态
     status->active = true;
-    const auto old_bits = status->bits;  // 更新前的参与本次操作的位集合。
+    const auto old_bits = status->bits;  // 更新前的参与本次操作的位集合
     status->bits = raw_bits;
     if (first_sample) {
       status->nonce += 1;
     } else {
-      const auto delta = status->bits ^ old_bits;  // 差值。
+      const auto delta = status->bits ^ old_bits;  // 差值
       // Popcount of delta's low three bits.
-      // 位数已改变。
+      // 位数已改变
       const auto numbits_changed =
           ((delta & 0x01) ? 1 : 0) +
           ((delta & 0x02) ? 1 : 0) +
@@ -251,7 +251,7 @@ struct Hall {/* HALL编码器 */
         status->nonce += 1;
       }
     }
-    // 霍尔映射。
+    // 霍尔映射
     static constexpr uint8_t kHallMapping[] = {
       0,  // invalid
       0,  // 0b001 => 0
@@ -268,11 +268,11 @@ struct Hall {/* HALL编码器 */
 
 struct Index {
   struct Config {
-    bool enabled = false;  // 已启用。
-    bool invert = false;  // 反向。
+    bool enabled = false;  // 已启用
+    bool invert = false;  // 反向
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(enabled));
       a->Visit(MJ_NVP(invert));
@@ -280,12 +280,12 @@ struct Index {
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    bool raw = false;  // 原始。
-    bool value = false;  // 待设置或检查的逻辑值。
+    bool active = false;  // 有效
+    bool raw = false;  // 原始
+    bool value = false;  // 待设置或检查的逻辑值
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(raw));
@@ -296,11 +296,11 @@ struct Index {
 
 struct SineCosine {/* 正余弦编码器 */
   struct Config {
-    bool enabled = false;  // 已启用。
-    uint16_t common = 1700;  // 公共。
+    bool enabled = false;  // 已启用
+    uint16_t common = 1700;  // 公共
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(enabled));
       a->Visit(MJ_NVP(common));
@@ -308,13 +308,13 @@ struct SineCosine {/* 正余弦编码器 */
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    uint16_t sine_raw = 0;  // 正弦原始。
-    uint16_t cosine_raw = 0;  // 余弦原始。
-    uint16_t value = 0;  // 处理中的数值。
+    bool active = false;  // 有效
+    uint16_t sine_raw = 0;  // 正弦原始
+    uint16_t cosine_raw = 0;  // 余弦原始
+    uint16_t value = 0;  // 处理中的数值
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(sine_raw));
@@ -326,25 +326,25 @@ struct SineCosine {/* 正余弦编码器 */
 
 struct PwmInput {
   struct Config {
-    bool enabled = false;  // 已启用。
+    bool enabled = false;  // 已启用
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(enabled));
     }
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    // 一个周期的微秒数。
+    bool active = false;  // 有效
+    // 一个周期的微秒数
     uint16_t period_us = 0;       // Time between rising edges
-    // 捕获到的高电平持续时间，单位为微秒。
+    // 捕获到的高电平持续时间，单位为微秒
     uint16_t pulse_width_us = 0;  // Time from rising to falling edge
-    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(period_us));
@@ -356,17 +356,17 @@ struct PwmInput {
 
 struct BissC {
   struct Config {
-    bool enabled = false;  // 已启用。
-    // 更新频率，单位为赫兹。
+    bool enabled = false;  // 已启用
+    // 更新频率，单位为赫兹
     uint32_t rate_hz = 1000000;  // 1 MHz default
-    // 数据位。
+    // 数据位
     uint8_t data_bits = 20;      // Position data bits (1-64)
-    // CRC 位。
+    // CRC 位
     uint8_t crc_bits = 6;        // CRC bits (0-16)
-    int32_t poll_rate_us = 100;  // 两次外设轮询之间的目标间隔，单位为微秒。
+    int32_t poll_rate_us = 100;  // 两次外设轮询之间的目标间隔，单位为微秒
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(enabled));
       a->Visit(MJ_NVP(rate_hz));
@@ -377,18 +377,18 @@ struct BissC {
   };
 
   struct Status {
-    bool active = false;  // 有效。
-    // 处理中的数值。
+    bool active = false;  // 有效
+    // 处理中的数值
     uint64_t value = 0;           // Position data
-    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
-    uint16_t crc_errors = 0;  // 未通过 CRC 检查的累计次数。
-    // 误差标志。
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数
+    uint16_t crc_errors = 0;  // 未通过 CRC 检查的累计次数
+    // 误差标志
     bool error_flag = false;      // BiSS-C error bit
-    // 警告标志。
+    // 警告标志
     bool warning_flag = false;    // BiSS-C warning bit
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(value));
@@ -409,12 +409,12 @@ struct I2C {/* IIC编码器 */
 
       kNumTypes,
     };
-    Type type = kNone;  // 类型。
-    uint8_t address = 0x40;  // 被访问的目标地址。
-    int32_t poll_rate_us = 1000;  // 两次外设轮询之间的目标间隔，单位为微秒。
+    Type type = kNone;  // 类型
+    uint8_t address = 0x40;  // 被访问的目标地址
+    int32_t poll_rate_us = 1000;  // 两次外设轮询之间的目标间隔，单位为微秒
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(type));
       a->Visit(MJ_NVP(address));
@@ -423,15 +423,15 @@ struct I2C {/* IIC编码器 */
   };
 
   struct Config {
-    int32_t i2c_hz = 400000;  // I2C 总线时钟频率，单位为赫兹。
+    int32_t i2c_hz = 400000;  // I2C 总线时钟频率，单位为赫兹
     // 0 = standard, 1 = fast, 2 = fast+
-    int32_t i2c_mode = 1;  // i2c 模式。
-    bool pullup = false;  // 上拉。
+    int32_t i2c_mode = 1;  // i2c 模式
+    bool pullup = false;  // 上拉
 
-    std::array<DeviceConfig, 3> devices = { {} };  // 设备。
+    std::array<DeviceConfig, 3> devices = { {} };  // 设备
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(i2c_hz));
       a->Visit(MJ_NVP(i2c_mode));
@@ -441,17 +441,17 @@ struct I2C {/* IIC编码器 */
   };
 
   struct DeviceStatus {
-    bool active = false;  // 有效。
-    uint16_t value = 0;  // 处理中的数值。
-    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数。
-    uint32_t error_count = 0;  // 误差计数。
+    bool active = false;  // 有效
+    uint16_t value = 0;  // 处理中的数值
+    uint8_t nonce = 0;  // 每收到新样本时递增，用于区分连续两次读数
+    uint32_t error_count = 0;  // 误差计数
 
-    uint8_t ams_agc = 0;  // ams 自动增益。
-    uint8_t ams_diag = 0;  // ams 诊断。
-    uint16_t ams_mag = 0;  // ams 磁场强度。
+    uint8_t ams_agc = 0;  // ams 自动增益
+    uint8_t ams_diag = 0;  // ams 诊断
+    uint16_t ams_mag = 0;  // ams 磁场强度
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(active));
       a->Visit(MJ_NVP(value));
@@ -465,10 +465,10 @@ struct I2C {/* IIC编码器 */
   };
 
   struct Status {
-    std::array<DeviceStatus, 3> devices = { {} };  // 设备。
+    std::array<DeviceStatus, 3> devices = { {} };  // 设备
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(devices));
     }
@@ -500,7 +500,7 @@ struct Pin {
 
     kLength,
   };
-  Mode mode = kBoardDefault;  // 模式。
+  Mode mode = kBoardDefault;  // 模式
 
   // Not every mode supports pullup or pulldown.
   enum Pull {
@@ -509,10 +509,10 @@ struct Pin {
     kPullDown,
     kOpenDrain,
   };
-  Pull pull = kNone;  // 上下拉。
+  Pull pull = kNone;  // 上下拉
 
   template <typename Archive>
-  // 通过归档器 a 逐项访问可序列化的字段。
+  // 通过归档器 a 逐项访问可序列化的字段
   void Serialize(Archive* a) {
     a->Visit(MJ_NVP(mode));
     a->Visit(MJ_NVP(pull));
@@ -520,24 +520,24 @@ struct Pin {
 };
 
 struct AuxConfig {/* 适配多种编码器 */
-  aux::I2C::Config i2c;  // i2c 接口或其配置。
-  aux::Spi::Config spi;  // SPI 接口或其配置。
-  aux::UartEncoder::Config uart;  // UART 接口或其配置。
-  aux::Quadrature::Config quadrature;  // 正交编码。
-  aux::Hall::Config hall;  // 霍尔。
-  aux::Index::Config index;  // 索引，用于选择当前元素或通道。
-  aux::SineCosine::Config sine_cosine;  // 正弦余弦。
-  aux::PwmInput::Config pwm_input;  // PWM 输入。
-  aux::BissC::Config bissc;  // BiSS-C 编码器通道的配置或状态。
-  int32_t i2c_startup_delay_ms = 30;  // 开始轮询 I2C 设备前的等待时间，单位为毫秒。
-  int32_t pwm_period_us = 1000;  // PWM 周期，单位为微秒。
-  bool rs422 = false;  // 是否启用 RS-422 差分接口。
+  aux::I2C::Config i2c;  // i2c 接口或其配置
+  aux::Spi::Config spi;  // SPI 接口或其配置
+  aux::UartEncoder::Config uart;  // UART 接口或其配置
+  aux::Quadrature::Config quadrature;  // 正交编码
+  aux::Hall::Config hall;  // 霍尔
+  aux::Index::Config index;  // 索引，用于选择当前元素或通道
+  aux::SineCosine::Config sine_cosine;  // 正弦余弦
+  aux::PwmInput::Config pwm_input;  // PWM 输入
+  aux::BissC::Config bissc;  // BiSS-C 编码器通道的配置或状态
+  int32_t i2c_startup_delay_ms = 30;  // 开始轮询 I2C 设备前的等待时间，单位为毫秒
+  int32_t pwm_period_us = 1000;  // PWM 周期，单位为微秒
+  bool rs422 = false;  // 是否启用 RS-422 差分接口
 
-  static constexpr size_t kNumPins = 5;  // 数量引脚。
-  std::array<Pin, kNumPins> pins = { {} };  // 引脚。
+  static constexpr size_t kNumPins = 5;  // 数量引脚
+  std::array<Pin, kNumPins> pins = { {} };  // 引脚
 
   template <typename Archive>
-  // 通过归档器 a 逐项访问可序列化的字段。
+  // 通过归档器 a 逐项访问可序列化的字段
   void Serialize(Archive* a) {
     a->Visit(MJ_NVP(i2c));
     a->Visit(MJ_NVP(spi));
@@ -575,30 +575,30 @@ enum class AuxError {
 };
 
 struct AuxStatus {
-  AuxError error = AuxError::kNone;  // 记录本次操作的错误状态。
+  AuxError error = AuxError::kNone;  // 记录本次操作的错误状态
 
-  I2C::Status i2c;  // i2c 接口或其配置。
-  Spi::Status spi;  // SPI 接口或其配置。
-  UartEncoder::Status uart;  // UART 接口或其配置。
-  Quadrature::Status quadrature;  // 正交编码。
-  Hall::Status hall;  // 霍尔。
-  Index::Status index;  // 索引，用于选择当前元素或通道。
-  SineCosine::Status sine_cosine;  // 正弦余弦。
-  PwmInput::Status pwm_input;  // PWM 输入。
-  BissC::Status bissc;  // BiSS-C 编码器通道的配置或状态。
+  I2C::Status i2c;  // i2c 接口或其配置
+  Spi::Status spi;  // SPI 接口或其配置
+  UartEncoder::Status uart;  // UART 接口或其配置
+  Quadrature::Status quadrature;  // 正交编码
+  Hall::Status hall;  // 霍尔
+  Index::Status index;  // 索引，用于选择当前元素或通道
+  SineCosine::Status sine_cosine;  // 正弦余弦
+  PwmInput::Status pwm_input;  // PWM 输入
+  BissC::Status bissc;  // BiSS-C 编码器通道的配置或状态
 
-  uint8_t gpio_bit_active = 0;  // 已启用 GPIO 通道对应的位图。
-  std::array<bool, 5> pins = { {} };  // 引脚。
+  uint8_t gpio_bit_active = 0;  // 已启用 GPIO 通道对应的位图
+  std::array<bool, 5> pins = { {} };  // 引脚
 
-  uint8_t analog_bit_active = 0;  // 已启用模拟输入通道对应的位图。
-  std::array<float, 5> analog_inputs = { {} };  // 模拟输入。
-  std::array<float, 5> pwm = { {} };  // PWM 接口或其配置。
+  uint8_t analog_bit_active = 0;  // 已启用模拟输入通道对应的位图
+  std::array<float, 5> analog_inputs = { {} };  // 模拟输入
+  std::array<float, 5> pwm = { {} };  // PWM 接口或其配置
 
   // Increases anytime the configuration changes.
-  uint8_t epoch = 0;  // 更新代次。
+  uint8_t epoch = 0;  // 更新代次
 
   template <typename Archive>
-  // 通过归档器 a 逐项访问可序列化的字段。
+  // 通过归档器 a 逐项访问可序列化的字段
   void Serialize(Archive* a) {
     a->Visit(MJ_NVP(i2c));
     a->Visit(MJ_NVP(error));
@@ -627,10 +627,10 @@ namespace base {
 
 template <>
 struct IsEnum<moteus::aux::Spi::Config::Mode> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using M = moteus::aux::Spi::Config::Mode;
-  // 返回映射。
+  // 返回映射
   static constexpr std::array<std::pair<M, const char*>, M::kNumModes> map() {
     return {{
         { M::kOnboardAs5047, "onboard" },
@@ -650,10 +650,10 @@ struct IsEnum<moteus::aux::Spi::Config::Mode> {
 /* 建立枚举值和字符串之间的映射 */
 template <>
 struct IsEnum<moteus::aux::Spi::Config::Trim> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using T = moteus::aux::Spi::Config::Trim;
-  // 返回映射。
+  // 返回映射
   static constexpr std::array<std::pair<T, const char*>, T::kSize> map() {
     return {{
         { T::kNone, "none" },
@@ -665,11 +665,11 @@ struct IsEnum<moteus::aux::Spi::Config::Trim> {
 
 template <>
 struct IsEnum<moteus::aux::UartEncoder::Config::Mode> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using M = moteus::aux::UartEncoder::Config::Mode;
 
-  // 返回映射。
+  // 返回映射
   static constexpr std::array<std::pair<M, const char*>, M::kNumModes> map() {
     return {{
         { M::kDisabled, "disabled" },
@@ -685,11 +685,11 @@ struct IsEnum<moteus::aux::UartEncoder::Config::Mode> {
 
 template <>
 struct IsEnum<moteus::aux::I2C::DeviceConfig::Type> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using T = moteus::aux::I2C::DeviceConfig::Type;
 
-  // 返回映射。
+  // 返回映射
   static constexpr std::array<std::pair<T, const char*>, T::kNumTypes> map() {
     return {{
         { T::kNone, "none" },
@@ -701,11 +701,11 @@ struct IsEnum<moteus::aux::I2C::DeviceConfig::Type> {
 
 template <>
 struct IsEnum<moteus::aux::Pin::Mode> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using P = moteus::aux::Pin::Mode;
 
-  // 映射。
+  // 映射
   static constexpr std::array<std::pair<P, const char*>,
                     static_cast<int>(P::kLength)> map() {
     return {{
@@ -735,10 +735,10 @@ struct IsEnum<moteus::aux::Pin::Mode> {
 
 template <>
 struct IsEnum<moteus::aux::Pin::Pull> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using P = moteus::aux::Pin::Pull;
-  // 返回映射。
+  // 返回映射
   static constexpr std::array<std::pair<P, const char*>, 4> map() {
     return {{
         { P::kNone, "none" },
@@ -751,11 +751,11 @@ struct IsEnum<moteus::aux::Pin::Pull> {
 
 template <>
 struct IsEnum<moteus::aux::AuxError> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
   using A = moteus::aux::AuxError;
 
-  // 映射。
+  // 映射
   static constexpr std::array<std::pair<A, const char*>,
                     static_cast<int>(A::kLength)> map() {
     return {{

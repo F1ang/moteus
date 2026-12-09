@@ -58,7 +58,7 @@ struct GitInfo {
   uint64_t timestamp = 0; // 保存时间戳
 
   template <typename Archive>
-  // a：逐项访问字段的归档器。
+  // a：逐项访问字段的归档器
   void Serialize(Archive* a) { // 将版本信息序列化，便于存储或通信
     a->Visit(MJ_NVP(hash));
     a->Visit(MJ_NVP(dirty));
@@ -66,8 +66,8 @@ struct GitInfo {
   }
 };
 
-extern char kGitHash[41];  // 构建所对应的 Git 提交哈希。
-extern char kGitDirty[10];  // 构建时记录的工作树修改状态。
-extern uint64_t kGitTimestamp;   // 构建系统提供的时间戳。
+extern char kGitHash[41];  // 构建所对应的 Git 提交哈希
+extern char kGitDirty[10];  // 构建时记录的工作树修改状态
+extern uint64_t kGitTimestamp;   // 构建系统提供的时间戳
 
 }

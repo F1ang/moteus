@@ -532,7 +532,7 @@ class BldcServo::Impl : public BldcServoControl<BldcServo::Impl> {
     // running while timer/DMA chain is in an inconsistent state.
     // Only do this if interrupts have been configured (pwm_irqn_ is set).
     // 在重新配置期间禁用 PWM 中断，防止 PWM 定时器和 DMA 在重新配置过程中触发中断
-    // 仅在中断已经完成配置（pwm_irqn_ 已设置）时执行此操作。
+    // 仅在中断已经完成配置（pwm_irqn_ 已设置）时执行此操作
     const bool irq_was_enabled = (pwm_irqn_ != IRQn_Type{}) &&
                                   NVIC_GetEnableIRQ(pwm_irqn_);
     if (irq_was_enabled) {
@@ -587,7 +587,7 @@ class BldcServo::Impl : public BldcServoControl<BldcServo::Impl> {
     // switches are ON, which happens at the peak of the PWM cycle
     // (counter near ARR).  We set CCR4 = ARR so the DMA triggers
     // right at the peak when counting down.
-    // 将 CCR4 = ARR，使 DMA 在向下计数的峰值位置触发。
+    // 将 CCR4 = ARR，使 DMA 在向下计数的峰值位置触发
     timer_->CCR4 = pwm_counts_;
 
     // Reinitialize the counter and update all registers.

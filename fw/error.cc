@@ -20,20 +20,20 @@ namespace {
 struct MoteusErrorCategory : mjlib::micro::error_category { // 定义 moteus 错误类别
   // 过这个名称识别错误来自哪个模块
   const char* name() const noexcept override { return "moteus"; }
-  // 返回消息。
-  // condition：条件。
+  // 返回消息
+  // condition：条件
   std::string_view message(int condition) const override {
     return "unknown";
   }
 };
 
 const mjlib::micro::error_category& moteus_error_category() { // 获取错误类别对象
-  static MoteusErrorCategory result;  // 保存本次运算的结果。
+  static MoteusErrorCategory result;  // 保存本次运算的结果
   return result;
 }
 }
 
-// err：误差。
+// err：误差
 mjlib::micro::error_code make_error_code(errc err) { // 创建错误码对象
   return mjlib::micro::error_code(
       static_cast<int>(err), moteus_error_category());

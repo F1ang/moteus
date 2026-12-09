@@ -28,29 +28,29 @@ class AS5047 {/* AS5047 14bit编码器 */
  public:
   using Options = Stm32Spi::Options;
 
-  // 初始化 AS5047 实例。
-  // options：初始化或执行本操作时采用的选项。
+  // 初始化 AS5047 实例
+  // options：初始化或执行本操作时采用的选项
   AS5047(const Options& options)
       : spi_(options) {
   }
 
-  // 采集并返回当前编码器读数。
+  // 采集并返回当前编码器读数
   uint16_t Sample() MOTEUS_CCM_ATTRIBUTE {
     return (spi_.write(0xffff) & 0x3fff) << 2;
   }
 
-  // 启动下一次采样。
+  // 启动下一次采样
   void StartSample() MOTEUS_CCM_ATTRIBUTE {
     return spi_.start_write(0xffff);
   }
 
-  // 完成采样并取回本次读数。
+  // 完成采样并取回本次读数
   uint16_t FinishSample() MOTEUS_CCM_ATTRIBUTE {
     return (spi_.finish_write() & 0x3fff);
   }
 
  private:
-  Stm32Spi spi_;  // SPI 接口或其配置。
+  Stm32Spi spi_;  // SPI 接口或其配置
 };
 
 }

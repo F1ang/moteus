@@ -53,12 +53,12 @@ constexpr int kFamily0HardwareInterlock[] = { // 硬件版本编码表
 };
 
 // 通过 SPI 检测栅极驱动芯片
-// timer：提供时基的定时器。
-// drv8353_cs：DRV8353 片选。
-// drv8353_enable：DRV8353 使能。
-// drv8353_mosi：DRV8353MOSI 引脚。
-// drv8353_miso：DRV8353MISO 引脚。
-// drv8353_sck：DRV8353SPI 时钟。
+// timer：提供时基的定时器
+// drv8353_cs：DRV8353 片选
+// drv8353_enable：DRV8353 使能
+// drv8353_mosi：DRV8353MOSI 引脚
+// drv8353_miso：DRV8353MISO 引脚
+// drv8353_sck：DRV8353SPI 时钟
 bool DetectGateDriver(
     MillisecondTimer* timer,
     PinName drv8353_cs,
@@ -66,7 +66,7 @@ bool DetectGateDriver(
     PinName drv8353_mosi,
     PinName drv8353_miso,
     PinName drv8353_sck) {
-  DigitalOut enable(drv8353_enable, 1);  // 使能。
+  DigitalOut enable(drv8353_enable, 1);  // 使能
 
   timer->wait_us(1000);
 
@@ -74,7 +74,7 @@ bool DetectGateDriver(
   Stm32BitbangSpi maybe_drv8323(
       timer,
       [&]() {
-        Stm32BitbangSpi::Options out;  // 输出。
+        Stm32BitbangSpi::Options out;  // 输出
         out.mosi = drv8353_mosi;
         out.miso = drv8353_miso;
         out.sck = drv8353_sck;
@@ -88,9 +88,9 @@ bool DetectGateDriver(
 
   // 读取驱动器寄存器
   pin_mode(drv8353_miso, PullUp);
-  // 读取寄存器。
+  // 读取寄存器
   auto read_reg =
-      // reg：访问的寄存器地址或编号。
+      // reg：访问的寄存器地址或编号
       [&](int reg) {
         timer->wait_us(1);
         return maybe_drv8323.write(0x8000 | (reg << 11)) & 0x7ff;
@@ -98,9 +98,9 @@ bool DetectGateDriver(
 
   // 判断是否存在驱动芯片
   bool found = false;
-  // 访问的寄存器地址或编号。
+  // 访问的寄存器地址或编号
   for (int reg = 2; reg < 6; reg++) {
-    const auto value = read_reg(reg);  // 处理中的数值。
+    const auto value = read_reg(reg);  // 处理中的数值
     if (value != 0x7ff && value != 0) {
       found = true;
       break;
@@ -114,27 +114,27 @@ bool DetectGateDriver(
 }
 
 // 识别控制板型号和硬件版本
-// timer：提供时基的定时器。
+// timer：提供时基的定时器
 FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
-  FamilyAndVersion result;  // 保存本次运算的结果。
+  FamilyAndVersion result;  // 保存本次运算的结果
   result.family = 0;
 
-  uint8_t family_pullup = 0;  // 硬件系列上拉。
+  uint8_t family_pullup = 0;  // 硬件系列上拉
   {
     // GPIO识别
     DigitalIn family_detect_a(PB_10, PullUp);
-    // 用来识别硬件系列的第二路输入。
+    // 用来识别硬件系列的第二路输入
     DigitalIn family_detect_b(PB_11, PullUp);
     timer->wait_us(10);
     family_pullup =
         (family_detect_a.read() ? 1 : 0) |
         (family_detect_b.read() ? 2 : 0);
   }
-  uint8_t family_pulldown = 0;  // 硬件系列下拉。
+  uint8_t family_pulldown = 0;  // 硬件系列下拉
   {
-    // 用来识别硬件系列的第一路输入。
+    // 用来识别硬件系列的第一路输入
     DigitalIn family_detect_a(PB_10, PullDown);
-    // 用来识别硬件系列的第二路输入。
+    // 用来识别硬件系列的第二路输入
     DigitalIn family_detect_b(PB_11, PullDown);
     timer->wait_us(10);
     family_pulldown =
@@ -167,7 +167,7 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
         {
           // Ensure that on family 0 boards, the drv8323 will be not
           // selected.
-          DigitalOut family0_drv8323_cs(PC_4, 1);  // 硬件系列 0DRV8323 片选。
+          DigitalOut family0_drv8323_cs(PC_4, 1);  // 硬件系列 0DRV8323 片选
 
           if (DetectGateDriver(timer,
                                PB_0, // CS
@@ -208,18 +208,18 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
 
   // GPIO识别版本编码
   if (result.family == 0) {
-    // 硬件修订号编码的最低位输入。
+    // 硬件修订号编码的最低位输入
     DigitalIn hwrev0(PC_6, PullUp);
-    // 硬件修订号编码的第二位输入。
+    // 硬件修订号编码的第二位输入
     DigitalIn hwrev1(PA_15, PullUp);
     // Previously this was documented as PC_13, however we never
     // pulled it down, and decided to use PC_13 for something else.
-    // 硬件修订号编码的第三位输入。
+    // 硬件修订号编码的第三位输入
     DigitalIn hwrev2(PA_10, PullUp);
 
     timer->wait_ms(1);
 
-    // 当前硬件引脚。
+    // 当前硬件引脚
     const uint8_t this_hw_pins =
         0x07 & (~(hwrev0.read() |
                   (hwrev1.read() << 1) |
@@ -231,8 +231,8 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
     // local.
     result.hw_version =
         [&]() -> int {
-          int i = 0;  // 当前遍历位置的索引。
-          // 硬件修订号引脚。
+          int i = 0;  // 当前遍历位置的索引
+          // 硬件修订号引脚
           for (auto rev_pins : kFamily0HardwareInterlock) {
             if (rev_pins == this_hw_pins) { return i; }
             i++;
@@ -265,7 +265,7 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
     ADC2->CR |= ADC_CR_ADSTART;
     while ((ADC2->ISR & ADC_ISR_EOC) == 0);
 
-    const uint16_t this_reading = ADC2->DR << 4;  // 当前读数。
+    const uint16_t this_reading = ADC2->DR << 4;  // 当前读数
 
     if (result.family == 1) {
       if (this_reading < 0x0200) {
@@ -294,7 +294,7 @@ FamilyAndVersion DetectMoteusFamily(MillisecondTimer* timer) {
 }
 
 namespace {
-// 不支持。
+// 不支持
 PinName unsupported() {
   mbed_die();
   return NC;
@@ -302,11 +302,11 @@ PinName unsupported() {
 }
 
 // 不同型号->不同引脚、功率限制和热模型
-// fv：实测的硬件系列及版本组合。
+// fv：实测的硬件系列及版本组合
 MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
-  MoteusHwPins result;  // 保存本次运算的结果。
+  MoteusHwPins result;  // 保存本次运算的结果
 
-  const auto hv = fv.hw_version;  // 已识别的硬件版本。
+  const auto hv = fv.hw_version;  // 已识别的硬件版本
 
   if (fv.family == 0) {
     result.vsense =
@@ -400,7 +400,7 @@ MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
     result.fet_thermal.tau_junction_pad_s =
         { 0.1706f, 0.1524f, 0.1706f, 0.1524f, 0.1706f, 0.1524f }; // 热时间常数(结温不会随着损耗变化瞬间达到稳态，而是具有一定的热惯性)
     result.fet_thermal.g_pad_thermistor_W_per_K =
-        { 9e-06f, 9e-06f, 0.0362f, 0.004103f, 0.06861f, 9e-06f }; // MOSFET 焊盘与热敏电阻之间的热耦合。
+        { 9e-06f, 9e-06f, 0.0362f, 0.004103f, 0.06861f, 9e-06f }; // MOSFET 焊盘与热敏电阻之间的热耦合
     result.fet_thermal.g_pad_ambient_W_per_K =
         { 0.02212f, 0.01284f, 0.01402f, 0.01083f, 0.004174f, 0.02586f }; // 焊盘与环境之间的散热
     result.fet_thermal.c_pad_J_per_K = 0.2675f; // 焊盘的热容量
@@ -785,12 +785,12 @@ MoteusHwPins FindHardwarePins(FamilyAndVersion fv) {
 // 在异常情况下强制关闭电机驱动输出
 void MoteusEnsureOff() {
   if (moteus::g_hw_pins.drv8323_enable != NC) {
-    gpio_t power;  // 功率。
+    gpio_t power;  // 功率
     gpio_init_out(&power, moteus::g_hw_pins.drv8323_hiz);
     gpio_write(&power, 0);
 
     // Also, disable the DRV8323 entirely, because, hey, why not.
-    gpio_t enable;  // 使能。
+    gpio_t enable;  // 使能
     gpio_init_out(&enable, moteus::g_hw_pins.drv8323_enable);
     gpio_write(&enable, 0);
   }

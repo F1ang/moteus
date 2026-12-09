@@ -23,25 +23,25 @@
 
 namespace moteus {
 
-volatile uint32_t SystemInfo::idle_count = 0;  // 空闲计数。
+volatile uint32_t SystemInfo::idle_count = 0;  // 空闲计数
 
 namespace {
 struct SystemInfoData {
-  uint32_t pool_size = 0;  // 内存池大小。
-  uint32_t pool_available = 0;  // 内存池可用。
+  uint32_t pool_size = 0;  // 内存池大小
+  uint32_t pool_available = 0;  // 内存池可用
 
-  uint32_t idle_rate = 0;  // 空闲速率。
-  uint32_t can_reset_count = 0;  // CAN 复位计数。
+  uint32_t idle_rate = 0;  // 空闲速率
+  uint32_t can_reset_count = 0;  // CAN 复位计数
 
   // We deliberately start this counter near to int32 overflow so that
   // any applications that use it will likely have to handle it
   // properly.
-  uint32_t ms_count = (1ull<<31) - 300000;  // 毫秒计数。
+  uint32_t ms_count = (1ull<<31) - 300000;  // 毫秒计数
 
-  uint32_t mem_error = 0;  // 内存误差。
+  uint32_t mem_error = 0;  // 内存误差
 
   template <typename Archive>
-  // 通过归档器 a 逐项访问可序列化的字段。
+  // 通过归档器 a 逐项访问可序列化的字段
   void Serialize(Archive* a) {
     a->Visit(MJ_NVP(pool_size));
     a->Visit(MJ_NVP(pool_available));
@@ -55,15 +55,15 @@ struct SystemInfoData {
 
 class SystemInfo::Impl {
  public:
-  // 初始化 Impl 实例。
-  // pool：为长生命周期对象分配存储的内存池。
-  // telemetry：遥测。
+  // 初始化 Impl 实例
+  // pool：为长生命周期对象分配存储的内存池
+  // telemetry：遥测
   Impl(mjlib::micro::Pool& pool, mjlib::micro::TelemetryManager& telemetry)
       : pool_(pool) {
     data_updater_ = telemetry.Register("system_info", &data_);
   }
 
-  // 执行每毫秒调度一次的维护工作。
+  // 执行每毫秒调度一次的维护工作
   void PollMillsecond() {
     data_.ms_count++;
     ms_count_++;
@@ -76,7 +76,7 @@ class SystemInfo::Impl {
     data_.pool_size = pool_.size();
     data_.pool_available = pool_.available();
 
-    const auto this_idle_count = idle_count;  // 当前空闲计数。
+    const auto this_idle_count = idle_count;  // 当前空闲计数
     data_.idle_rate = this_idle_count - last_idle_count_;
     last_idle_count_ = this_idle_count;
 
@@ -88,42 +88,42 @@ class SystemInfo::Impl {
     data_updater_();
   }
 
-  // 设置 CAN 复位计数。
-  // value：处理中的数值。
+  // 设置 CAN 复位计数
+  // value：处理中的数值
   void SetCanResetCount(uint32_t value) {
     data_.can_reset_count = value;
   }
 
-  mjlib::micro::Pool& pool_;  // 用于分配对象的内存池。
+  mjlib::micro::Pool& pool_;  // 用于分配对象的内存池
 
-  uint8_t ms_count_ = 0;  // 毫秒计数。
-  uint32_t last_idle_count_ = 0;  // 最近一次的空闲计数。
-  SystemInfoData data_;  // 数据。
-  mjlib::base::inplace_function<void ()> data_updater_;  // 数据更新器。
+  uint8_t ms_count_ = 0;  // 毫秒计数
+  uint32_t last_idle_count_ = 0;  // 最近一次的空闲计数
+  SystemInfoData data_;  // 数据
+  mjlib::base::inplace_function<void ()> data_updater_;  // 数据更新器
 };
 
-// 系统信息。
-// pool：为长生命周期对象分配存储的内存池。
-// telemetry：遥测。
+// 系统信息
+// pool：为长生命周期对象分配存储的内存池
+// telemetry：遥测
 SystemInfo::SystemInfo(mjlib::micro::Pool& pool,
                        mjlib::micro::TelemetryManager& telemetry)
     : impl_(&pool, pool, telemetry) {}
 
-// 结束 SystemInfo 实例的生命周期。
+// 结束 SystemInfo 实例的生命周期
 SystemInfo::~SystemInfo() {}
 
-// 执行每毫秒调度一次的维护工作。
+// 执行每毫秒调度一次的维护工作
 void SystemInfo::PollMillisecond() {
   impl_->PollMillsecond();
 }
 
-// 设置 CAN 复位计数。
-// value：处理中的数值。
+// 设置 CAN 复位计数
+// value：处理中的数值
 void SystemInfo::SetCanResetCount(uint32_t value) {
   impl_->SetCanResetCount(value);
 }
 
-// 返回毫秒计数器。
+// 返回毫秒计数器
 uint32_t SystemInfo::millisecond_counter() const {
   return impl_->data_.ms_count;
 }

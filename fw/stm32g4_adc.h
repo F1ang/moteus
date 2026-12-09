@@ -26,8 +26,8 @@ enum class AdcTriggerMode {
   kLptim1,        // Hardware trigger from LPTIM1_OUT
 };
 
-// 停止 ADC 并等待其禁用。
-// adc：ADC 外设或通道。
+// 停止 ADC 并等待其禁用
+// adc：ADC 外设或通道
 inline void DisableAdc(ADC_TypeDef* adc) {
   if (adc->CR & ADC_CR_ADEN) {
     adc->CR |= ADC_CR_ADDIS;
@@ -36,12 +36,12 @@ inline void DisableAdc(ADC_TypeDef* adc) {
 }
 
 // This function needs to be in CCM memory to achieve deterministic timings.
-// 完成 ADC 的使能流程。
-// timer：提供时基的定时器。
-// adc：ADC 外设或通道。
-// prescaler：时钟预分频设置。
-// offset：偏移量。
-// trigger_mode：触发模式。
+// 完成 ADC 的使能流程
+// timer：提供时基的定时器
+// adc：ADC 外设或通道
+// prescaler：时钟预分频设置
+// offset：偏移量
+// trigger_mode：触发模式
 void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int offset,
                AdcTriggerMode trigger_mode = AdcTriggerMode::kSoftware) MOTEUS_CCM_ATTRIBUTE;
 }

@@ -43,7 +43,7 @@ MEMORY
   FLASH_ISR (rx) : ORIGIN = 0x8000000, LENGTH = 0x004000
 }
 
-/* 引导程序入口地址，最低位标记 Thumb 指令集。 */
+/* 引导程序入口地址，最低位标记 Thumb 指令集 */
 MultiplexBootloader = 0x800c001;
 
 SECTIONS

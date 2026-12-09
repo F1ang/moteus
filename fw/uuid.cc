@@ -16,27 +16,27 @@
 
 namespace moteus {
 
-// 一次性可编程存储区内的设备标识数据。
+// 一次性可编程存储区内的设备标识数据
 const uint8_t* const g_otp_uuid = reinterpret_cast<const uint8_t*>(0x1fff7000);
 
-// Uuid 的处理操作。
-// config：本模块使用的配置。
+// Uuid 的处理操作
+// config：本模块使用的配置
 Uuid::Uuid(mjlib::micro::PersistentConfig& config) {
   config.Register("uuid", &data_, [this]() { this->Update(); });
 
   Update();
 }
 
-// 返回设备的唯一标识。
+// 返回设备的唯一标识
 const uint8_t* Uuid::uuid() const { return &data_.uuid[0]; }
 
-// 更新 uuid 的运行状态。
+// 更新 uuid 的运行状态
 void Uuid::Update() {
   // If any of the UUID bytes are non- 0xff, then just force our UUID
   // to be that from OTP.
-  // 出厂写入的设备标识是否有效。
+  // 出厂写入的设备标识是否有效
   const bool otp_uuid_valid = [&]() {
-    // 遍历 data_.uuid 的元素索引。
+    // 遍历 data_.uuid 的元素索引
     for (size_t i = 0; i < data_.uuid.size(); i++) {
       if (g_otp_uuid[i] != 0xff) { return true; }
     }
@@ -45,7 +45,7 @@ void Uuid::Update() {
 
   if (!otp_uuid_valid) { return; }
 
-  // 遍历 data_.uuid 的元素索引。
+  // 遍历 data_.uuid 的元素索引
   for (size_t i = 0; i < data_.uuid.size(); i++) {
     data_.uuid[i] = g_otp_uuid[i];
   }

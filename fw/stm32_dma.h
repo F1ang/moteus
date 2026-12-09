@@ -20,8 +20,8 @@ namespace moteus {
 
 class Stm32Dma {
  public:
-  // 查找通道索引。
-  // channel：通道。
+  // 查找通道索引
+  // channel：通道
   static uint32_t FindChannelIndex(DMA_Channel_TypeDef* channel) {
     if (channel < DMA2_Channel1) {
       return ((u32(channel) - u32(DMA1_Channel1)) /
@@ -31,10 +31,10 @@ class Stm32Dma {
             (u32(DMA2_Channel2) - u32(DMA2_Channel1))) << 2;
   }
 
-  // 选择 DMA 请求复用器。
-  // channel：通道。
+  // 选择 DMA 请求复用器
+  // channel：通道
   static DMAMUX_Channel_TypeDef* SelectDmamux(DMA_Channel_TypeDef* channel) {
-    // 当前 DMA 控制器对应的 DMAMUX 通道基址。
+    // 当前 DMA 控制器对应的 DMAMUX 通道基址
     const auto base = (channel < DMA2_Channel1) ? DMAMUX1_Channel0 :
 #if defined (STM32G471xx) || defined (STM32G473xx) || defined (STM32G474xx) || defined (STM32G483xx) || defined (STM32G484xx)
         DMAMUX1_Channel8;
@@ -49,8 +49,8 @@ class Stm32Dma {
   }
 
   template <typename T>
-  // 将地址转换为 DMA 寄存器所需的 32 位无符号整数。
-  // value：处理中的数值。
+  // 将地址转换为 DMA 寄存器所需的 32 位无符号整数
+  // value：处理中的数值
   static uint32_t u32(T value) {
     return reinterpret_cast<uint32_t>(value);
   }

@@ -37,45 +37,45 @@ namespace moteus {
 // This structure is filled in once the family and hardware version
 // are known.
 struct MoteusHwPins { // 硬件配置
-  PinName pwm1 = PA_0_ALT0;  // 第一路 PWM 输出的设置。
-  PinName pwm2 = PA_1_ALT0;  // 第二路 PWM 输出的设置。
-  PinName pwm3 = PA_2_ALT0;  // 第三路 PWM 输出的设置。
+  PinName pwm1 = PA_0_ALT0;  // 第一路 PWM 输出的设置
+  PinName pwm2 = PA_1_ALT0;  // 第二路 PWM 输出的设置
+  PinName pwm3 = PA_2_ALT0;  // 第三路 PWM 输出的设置
 
-  PinName drv8323_enable = NC;  // DRV8323 使能。
-  PinName drv8323_hiz = NC;  // DRV8323 高阻。
-  PinName drv8323_cs = NC;  // DRV8323 片选。
+  PinName drv8323_enable = NC;  // DRV8323 使能
+  PinName drv8323_hiz = NC;  // DRV8323 高阻
+  PinName drv8323_cs = NC;  // DRV8323 片选
 
-  PinName drv8323_mosi = NC;  // DRV8323MOSI 引脚。
-  PinName drv8323_miso = NC;  // DRV8323MISO 引脚。
-  PinName drv8323_sck = NC;  // DRV8323SPI 时钟。
-  PinName drv8323_fault = NC;  // DRV8323 故障。
+  PinName drv8323_mosi = NC;  // DRV8323MOSI 引脚
+  PinName drv8323_miso = NC;  // DRV8323MISO 引脚
+  PinName drv8323_sck = NC;  // DRV8323SPI 时钟
+  PinName drv8323_fault = NC;  // DRV8323 故障
 
-  PinName debug_led1 = NC;  // 调试指示灯 1。
-  PinName power_led = NC;  // 功率指示灯。
+  PinName debug_led1 = NC;  // 调试指示灯 1
+  PinName power_led = NC;  // 功率指示灯
 
-  PinName current1 = NC;  // 电流 1。
-  PinName current2 = NC;  // 电流 2。
-  PinName current3 = NC;  // 电流 3。
+  PinName current1 = NC;  // 电流 1
+  PinName current2 = NC;  // 电流 2
+  PinName current3 = NC;  // 电流 3
 
-  PinName vsense = NC;  // 电压采样。
-  PinName tsense = PA_9;  // 功率级热敏电阻的采样输入。
+  PinName vsense = NC;  // 电压采样
+  PinName tsense = PA_9;  // 功率级热敏电阻的采样输入
 
-  PinName msense = NC;  // 电机热敏电阻的采样输入。
+  PinName msense = NC;  // 电机热敏电阻的采样输入
 
-  float vsense_adc_scale = 0.0f;  // 电压采样 ADC 比例系数。
+  float vsense_adc_scale = 0.0f;  // 电压采样 ADC 比例系数
 
-  PinName as5047_cs = NC;  // as5047 片选。
+  PinName as5047_cs = NC;  // as5047 片选
 
-  PinName can_td = NC;  // CAN 发送引脚对应的外设映射。
-  PinName can_rd = NC;  // CAN 接收引脚对应的外设映射。
+  PinName can_td = NC;  // CAN 发送引脚对应的外设映射
+  PinName can_rd = NC;  // CAN 接收引脚对应的外设映射
 
-  PinName debug1 = NC;  // 调试 1。
-  PinName debug2 = NC;  // 调试 2。
-  PinName debug_dac = PA_4;  // 调试 dac。
+  PinName debug1 = NC;  // 调试 1
+  PinName debug2 = NC;  // 调试 2
+  PinName debug_dac = PA_4;  // 调试 dac
 
-  uint32_t model_number = 0;  // 返回控制器的产品型号编号。
+  uint32_t model_number = 0;  // 返回控制器的产品型号编号
 
-  uint32_t firmware_version = 0x000105;  // 固件版本。
+  uint32_t firmware_version = 0x000105;  // 固件版本
 
   // Each board has a power limit curve, below a bus voltage V_l, the
   // P_l power limit is used.  Above bus voltage V_h, P_h power limit
@@ -83,9 +83,9 @@ struct MoteusHwPins { // 硬件配置
   // power limits are normalized to 30kHz PWM.
   // 功率限制曲线
   float power_P_l_W = 0.0f;
-  float power_V_l = 24.0f;  // 功率 Vl。
-  float power_P_h_W = 0.0f;  // 功率 Ph，单位为瓦特。
-  float power_V_h = 34.0f;  // 功率 Vh。
+  float power_V_l = 24.0f;  // 功率 Vl
+  float power_P_h_W = 0.0f;  // 功率 Ph，单位为瓦特
+  float power_V_h = 34.0f;  // 功率 Vh
 
   // Constants for the FET junction temperature estimator.  Every
   // board must provide these.  See fw/fet_thermal_model.h.
@@ -94,9 +94,9 @@ struct MoteusHwPins { // 硬件配置
 };
 
 struct FamilyAndVersion { // 硬件版本号
-  int family = 0;  // 硬件系列。
-  int hw_version = 0;  // 硬件版本。
-  int hw_pins = 0;  // 硬件引脚。
+  int family = 0;  // 硬件系列
+  int hw_version = 0;  // 硬件版本
+  int hw_pins = 0;  // 硬件引脚
 };
 
 // Return what family we are executing on.
@@ -214,10 +214,10 @@ MoteusHwPins FindHardwarePins(FamilyAndVersion); // 检测硬件版本
 #define MOTEUS_MODEL_NUMBER 0x0000
 #define MOTEUS_FIRMWARE_VERSION 0x010100
 
-extern MoteusHwPins g_hw_pins;  // g 硬件引脚。
+extern MoteusHwPins g_hw_pins;  // g 硬件引脚
 
 // Ensure the DRV8323 is turned off.
-// 关闭功率输出，使电机停止受驱动。
+// 关闭功率输出，使电机停止受驱动
 void MoteusEnsureOff();
 
 }

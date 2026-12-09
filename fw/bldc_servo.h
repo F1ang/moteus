@@ -43,35 +43,35 @@ class BldcServo {
   struct Options { // 引脚配置
     // These three pins must be on the same timer, and one that
     // supports center aligned PWM.
-    PinName pwm1 = NC;  // 第一路 PWM 输出的设置。
-    PinName pwm2 = NC;  // 第二路 PWM 输出的设置。
-    PinName pwm3 = NC;  // 第三路 PWM 输出的设置。
+    PinName pwm1 = NC;  // 第一路 PWM 输出的设置
+    PinName pwm2 = NC;  // 第二路 PWM 输出的设置
+    PinName pwm3 = NC;  // 第三路 PWM 输出的设置
 
-    // 电流 1。
+    // 电流 1
     PinName current1 = NC;  // Must be sampled from ADC1
-    // 电流 2。
+    // 电流 2
     PinName current2 = NC;  // Must be sampled from ADC3
-    // 电流 3。
+    // 电流 3
     PinName current3 = NC;  // Must be sampled from ADC2
 
-    // 电压采样。
+    // 电压采样
     PinName vsense = NC;  // Must be sampled from ADC4/5
-    // 功率级热敏电阻的采样输入。
+    // 功率级热敏电阻的采样输入
     PinName tsense = NC;  // Must be sampled from ADC5
-    // 电机热敏电阻的采样输入。
+    // 电机热敏电阻的采样输入
     PinName msense = NC;  // Must be sampled from ADC5/4
 
     PinName debug_dac = NC; // DAC 输出模拟调试信号
     PinName debug_out = NC; // 数字调试输出
-    PinName debug_out2 = NC;  // 调试输出 2。
+    PinName debug_out2 = NC;  // 调试输出 2
 
     // If set, a constant telemetry stream will be emitted at the
     // control rate.
-    PinName debug_uart_out = NC;  // 调试 UART 输出。
+    PinName debug_uart_out = NC;  // 调试 UART 输出
 
     // DMA channel used to trigger LPTIM1 for ADC synchronization.
     // This must be set to an available DMA channel.
-    DMA_Channel_TypeDef* lptim_trigger_dma = nullptr;  // lptim 触发 DMA。
+    DMA_Channel_TypeDef* lptim_trigger_dma = nullptr;  // lptim 触发 DMA
   };
 
   // 内存池、持久化配置管理、遥测管理器、毫秒计时器、驱动器、辅助 ADC、辅助端口、位置传感器和选项配置
@@ -85,10 +85,10 @@ class BldcServo {
             AuxPort*,
             MotorPosition*,
             const Options&);
-  // 结束 BldcServo 实例的生命周期。
+  // 结束 BldcServo 实例的生命周期
   ~BldcServo();
 
-  // 执行每毫秒调度一次的维护工作。
+  // 执行每毫秒调度一次的维护工作
   void PollMillisecond();
 
   // 类型别名 using
@@ -105,27 +105,27 @@ class BldcServo {
 
   // 状态读取
   const Status& status() const;
-  // 本模块使用的配置。
+  // 本模块使用的配置
   const Config& config() const;
-  // 返回控制。
+  // 返回控制
   const Control& control() const;
-  // 返回辅助端口 1。
+  // 返回辅助端口 1
   const AuxPort::Status& aux1() const;
-  // 返回辅助端口 2。
+  // 返回辅助端口 2
   const AuxPort::Status& aux2() const;
-  // 返回电机位置。
+  // 返回电机位置
   const MotorPosition::Status& motor_position() const;
   MotorPosition::Config* motor_position_config(); // 位置配置读取
-  // 返回电机位置配置。
+  // 返回电机位置配置
   const MotorPosition::Config* motor_position_config() const;
 
-  // position：位置。
+  // position：位置
   void SetOutputPositionNearest(float position); // 设置最近的输出位置
-  // position：位置。
+  // position：位置
   void SetOutputPosition(float position); // 设置输出轴位置
   void RequireReindex(); // 位置索引或位置基准校准
   void RecapturePositionVelocity(); // 重新捕获当前的位置和速度状态
-  // fault_code：故障代码。
+  // fault_code：故障代码
   void Fault(moteus::errc fault_code); // 电机故障状态
 
  private:

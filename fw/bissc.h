@@ -28,14 +28,14 @@ namespace moteus {
 class BissC {
  public:
   template <typename Array>
-  // 初始化 BissC 实例。
-  // config：本模块使用的配置。
-  // status：供调用方读取或更新的运行状态。
-  // array：数组。
-  // array_size：数组大小。
-  // hw_config：硬件配置。
-  // dma_channel：DMA 通道。
-  // timer：提供时基的定时器。
+  // 初始化 BissC 实例
+  // config：本模块使用的配置
+  // status：供调用方读取或更新的运行状态
+  // array：数组
+  // array_size：数组大小
+  // hw_config：硬件配置
+  // dma_channel：DMA 通道
+  // timer：提供时基的定时器
   BissC(const aux::BissC::Config& config,
         aux::BissC::Status* status,
         const Array& array,
@@ -51,12 +51,12 @@ class BissC {
     MJ_ASSERT(config_.enabled); // 如果 BiSS-C 没有启用，就不应该创建这个对象
 
     aux::AuxPinConfig pin_tx = {}; // 寻找 TX 和 RX 引脚
-    aux::AuxPinConfig pin_rx = {};  // 引脚接收。
-    aux::Pin::Pull pin_rx_pull = aux::Pin::Pull::kNone;  // 引脚接收上下拉。
+    aux::AuxPinConfig pin_rx = {};  // 引脚接收
+    aux::Pin::Pull pin_rx_pull = aux::Pin::Pull::kNone;  // 引脚接收上下拉
 
-    // 当前遍历位置的索引。
+    // 当前遍历位置的索引
     for (size_t i = 0; i < array_size; i++) {
-      const auto& pin = array[i];  // 当前配置或访问的硬件引脚。
+      const auto& pin = array[i];  // 当前配置或访问的硬件引脚
 
       if (pin.mode != aux::Pin::Mode::kBissC) { continue; }
 
@@ -65,14 +65,14 @@ class BissC {
       // capability as the BiSS-C TX pin (for boards with RS422
       // transceivers, this will be connected to the TX on the
       // transceiver).
-      // 辅助端口具备 UART 发送。
+      // 辅助端口具备 UART 发送
       const bool aux_port_has_uart_tx = [&]() {
-        // 硬件引脚。
+        // 硬件引脚
         for (const auto& hwpin : hw_config.pins) {
           if (hwpin.number != static_cast<int>(i)) { continue; }
-          // 复用功能。
+          // 复用功能
           for (const auto alt : {0, 0x100, 0x200, 0x300, 0x400}) {
-            const auto mbed_pin = static_cast<PinName>(hwpin.mbed | alt);  // mbed 引脚。
+            const auto mbed_pin = static_cast<PinName>(hwpin.mbed | alt);  // mbed 引脚
             if (pinmap_find_peripheral(mbed_pin, PinMap_UART_TX) !=
                 static_cast<uint32_t>(NC)) {
               return true;
@@ -92,7 +92,7 @@ class BissC {
           return;
         }
 
-        // 硬件引脚。
+        // 硬件引脚
         for (const auto& hwpin : hw_config.pins) {
           if (hwpin.number != static_cast<int>(i)) { continue; }
           if (hwpin.mbed == NC) { continue; }
@@ -116,7 +116,7 @@ class BissC {
 
         // This aux port pin should be used for RX. No constraints on
         // the hardware pin.
-        // 硬件引脚。
+        // 硬件引脚
         for (const auto& hwpin : hw_config.pins) {
           if (hwpin.number != static_cast<int>(i)) { continue; }
           if (hwpin.mbed == NC) { continue; }
@@ -167,7 +167,7 @@ class BissC {
     // Determine which byte of GPIO IDR contains our pin and the bit
     // position within that byte. This allows us to use 8-bit DMA
     // transfers.
-    const uint8_t pin_num = STM_PIN(pin_rx.mbed);  // 引脚数量。
+    const uint8_t pin_num = STM_PIN(pin_rx.mbed);  // 引脚数量
     if (pin_num < 8) {
       // Pin is in lower byte of GPIO IDR
       rx_pin_bit_pos_ = pin_num;
@@ -198,26 +198,26 @@ class BissC {
     // typically 170 MHz (PCLK1 * 2).  For now, we will just have
     // undefined behavior if a bitrate is selected that is too high or
     // too low.
-    const uint32_t timer_clock = HAL_RCC_GetPCLK1Freq() * 2;  // 定时器时钟。
-    const uint32_t period = (timer_clock / config_.rate_hz) - 1;  // 周期。
+    const uint32_t timer_clock = HAL_RCC_GetPCLK1Freq() * 2;  // 定时器时钟
+    const uint32_t period = (timer_clock / config_.rate_hz) - 1;  // 周期
 
     hwtimer_->CR1 = 0;  // Disable timer
     hwtimer_->PSC = 0;  // No prescaler for maximum resolution
     hwtimer_->ARR = period;
 
     // Determine which timer channel we're using
-    const auto pin_tx_alt = FindTimerAlt(pin_tx.mbed, pin_tx.timer);  // 引脚发送复用功能。
-    const auto function = pinmap_function(pin_tx_alt, PinMap_PWM);  // 功能。
+    const auto pin_tx_alt = FindTimerAlt(pin_tx.mbed, pin_tx.timer);  // 引脚发送复用功能
+    const auto function = pinmap_function(pin_tx_alt, PinMap_PWM);  // 功能
     timer_channel_ = STM_PIN_CHANNEL(function);
 
     // Configure PWM mode for 50% duty cycle
-    const uint32_t ccr_value = period / 2;  // 写入定时器捕获比较寄存器的计数值。
-    // 输出比较模式。
+    const uint32_t ccr_value = period / 2;  // 写入定时器捕获比较寄存器的计数值
+    // 输出比较模式
     const auto output_compare_mode = 6; // PWM mode 1
 
     // Configure CCMR for output compare (PWM mode)
-    const auto ccmr_shift = ((timer_channel_ % 2) == 0) ? 8 : 0;  // ccmr 移位量。
-    // 定时器捕获比较模式寄存器。
+    const auto ccmr_shift = ((timer_channel_ % 2) == 0) ? 8 : 0;  // ccmr 移位量
+    // 定时器捕获比较模式寄存器
     const auto ccmr =
         (output_compare_mode << TIM_CCMR1_OC1M_Pos) << ccmr_shift;
 
@@ -228,7 +228,7 @@ class BissC {
     }
 
     // Set compare value
-    volatile uint32_t* ccr = GetCCR(timer_channel_);  // 捕获比较寄存器。
+    volatile uint32_t* ccr = GetCCR(timer_channel_);  // 捕获比较寄存器
     *ccr = ccr_value;
 
     // Configure to trigger DMA on CC event (falling edge of PWM).
@@ -281,10 +281,10 @@ class BissC {
     status_->active = false;
   }
 
-  // 记录本次操作的错误状态。
+  // 记录本次操作的错误状态
   aux::AuxError error() const { return error_; }
 
-  // 在中断上下文更新本模块的运行状态。
+  // 在中断上下文更新本模块的运行状态
   void ISR_Update() MOTEUS_CCM_ATTRIBUTE {
     if (error_ != aux::AuxError::kNone || !config_.enabled) { return; }
 
@@ -299,8 +299,8 @@ class BissC {
       // We never start a read in the same cycle as we finished one.
       // That ensures that we maintain the ~20us BiSS-C minimum idle
       // time.
-      const uint32_t now_us = timer_->read_us();  // 当前计时器的微秒时间戳。
-      const uint32_t delta_us = now_us - last_query_start_us_;  // 距上次操作经过的微秒数。
+      const uint32_t now_us = timer_->read_us();  // 当前计时器的微秒时间戳
+      const uint32_t delta_us = now_us - last_query_start_us_;  // 距上次操作经过的微秒数
 
       if (delta_us >= static_cast<uint32_t>(config_.poll_rate_us)) {
         ISR_StartRead(); // 启动一次完整的 BiSS-C 读取
@@ -314,14 +314,14 @@ class BissC {
     hwtimer_->CR1 = 0;
 
     // Disable DMA request
-    const uint32_t dier_bit = TIM_DIER_CC1DE << (timer_channel_ - 1);  // dier 位。
+    const uint32_t dier_bit = TIM_DIER_CC1DE << (timer_channel_ - 1);  // dier 位
     hwtimer_->DIER &= ~dier_bit;
 
     // Disable DMA
     dma_channel_->CCR &= ~DMA_CCR_EN;
 
     // Configure extraction parameters
-    BisscExtractConfig extract_config;  // 提取配置。
+    BisscExtractConfig extract_config;  // 提取配置
     extract_config.pin_bit_pos = rx_pin_bit_pos_;
     extract_config.data_bits = config_.data_bits;
     extract_config.crc_bits = config_.crc_bits;
@@ -356,14 +356,14 @@ class BissC {
   }
 
   // Start a BiSS-C read transaction
-  // 在中断中启动读取。
+  // 在中断中启动读取
   void ISR_StartRead() MOTEUS_CCM_ATTRIBUTE {
     if (error_ != aux::AuxError::kNone || !config_.enabled) { return; }
 
     // Calculate total bits that we need to transfer with DMA.
     //
     // BiSS-C frame: variable ACK + START + data + Error + Warning + CRC
-    // 帧中需要处理的总位数。
+    // 帧中需要处理的总位数
     const uint32_t total_bits =
         kMaxAckBits + kStartBits + kCdsBits +
         config_.data_bits + kStatusBits + config_.crc_bits;
@@ -381,7 +381,7 @@ class BissC {
     dma_channel_->CCR |= DMA_CCR_EN;
 
     // Enable timer DMA request for the appropriate channel
-    const uint32_t dier_bit = TIM_DIER_CC1DE << (timer_channel_ - 1);  // dier 位。
+    const uint32_t dier_bit = TIM_DIER_CC1DE << (timer_channel_ - 1);  // dier 位
     hwtimer_->DIER |= dier_bit;
 
     // Start timer
@@ -392,25 +392,25 @@ class BissC {
   }
 
   // BiSS-C protocol limits
-  static constexpr uint32_t kMaxAckBits = 20;  // 最大应答位。
+  static constexpr uint32_t kMaxAckBits = 20;  // 最大应答位
   // Capped so that data_bits + status_bits (2) fits in the 60 input
   // bits the table-based ComputeBisscCRC can process.
-  static constexpr uint32_t kMaxDataBits = 58;  // 最大数据位。
-  static constexpr uint32_t kMaxCrcBits = 6;  // 最大 CRC 位。
-  static constexpr uint32_t kStartBits = 1;  // 起始位。
-  static constexpr uint32_t kCdsBits = 1;  // Cds 位。
-  // 状态位。
+  static constexpr uint32_t kMaxDataBits = 58;  // 最大数据位
+  static constexpr uint32_t kMaxCrcBits = 6;  // 最大 CRC 位
+  static constexpr uint32_t kStartBits = 1;  // 起始位
+  static constexpr uint32_t kCdsBits = 1;  // Cds 位
+  // 状态位
   static constexpr uint32_t kStatusBits = 2;  // Error + Warning
-  // 缓冲区大小。
+  // 缓冲区大小
   static constexpr uint32_t kBufferSize =
       kMaxAckBits + kStartBits + kCdsBits + kMaxDataBits +
       kStatusBits + kMaxCrcBits;
 
-  // 获取定时器 CCDMA 请求。
-  // timer：提供时基的定时器。
-  // channel：通道。
+  // 获取定时器 CCDMA 请求
+  // timer：提供时基的定时器
+  // channel：通道
   static uint32_t GetTimerCCDmaRequest(TIM_TypeDef* timer, uint32_t channel) {
-    uint32_t base_request = 0;  // 所选定时器对应的 DMA 请求基号。
+    uint32_t base_request = 0;  // 所选定时器对应的 DMA 请求基号
     if (timer == TIM2) {
       base_request = DMA_REQUEST_TIM2_CH1;
     } else if (timer == TIM3) {
@@ -423,8 +423,8 @@ class BissC {
     return base_request + (channel - 1);
   }
 
-  // 获取定时器指定通道的捕获比较寄存器。
-  // channel：通道。
+  // 获取定时器指定通道的捕获比较寄存器
+  // channel：通道
   volatile uint32_t* GetCCR(uint32_t channel) {
     switch (channel) {
       case 1: { return &hwtimer_->CCR1; }
@@ -436,35 +436,35 @@ class BissC {
     return &hwtimer_->CCR1;
   }
 
-  const aux::BissC::Config config_;  // 本实例保留的运行配置。
-  aux::BissC::Status* const status_;  // 供模块维护和上报的状态。
-  aux::AuxError error_ = aux::AuxError::kNone;  // 记录本次操作的错误状态。
+  const aux::BissC::Config config_;  // 本实例保留的运行配置
+  aux::BissC::Status* const status_;  // 供模块维护和上报的状态
+  aux::AuxError error_ = aux::AuxError::kNone;  // 记录本次操作的错误状态
 
-  TIM_TypeDef* hwtimer_ = nullptr;  // 硬件定时器。
-  uint32_t timer_channel_ = 0;  // 定时器通道。
+  TIM_TypeDef* hwtimer_ = nullptr;  // 硬件定时器
+  uint32_t timer_channel_ = 0;  // 定时器通道
 
-  DMA_Channel_TypeDef* dma_channel_ = nullptr;  // DMA 通道。
-  DMAMUX_Channel_TypeDef* dmamux_ = nullptr;  // 为采样通道选择 DMA 触发源的硬件接口。
-  MillisecondTimer* const timer_;  // 提供计时服务的定时器。
+  DMA_Channel_TypeDef* dma_channel_ = nullptr;  // DMA 通道
+  DMAMUX_Channel_TypeDef* dmamux_ = nullptr;  // 为采样通道选择 DMA 触发源的硬件接口
+  MillisecondTimer* const timer_;  // 提供计时服务的定时器
 
-  GPIO_TypeDef* rx_gpio_port_ = nullptr;  // 接收 GPIO 端口。
+  GPIO_TypeDef* rx_gpio_port_ = nullptr;  // 接收 GPIO 端口
 
   // The bit position within the sampled byte (0-7)
-  uint8_t rx_pin_bit_pos_ = 0;  // 接收引脚位位置。
+  uint8_t rx_pin_bit_pos_ = 0;  // 接收引脚位位置
 
   // True if pin is in GPIO bits 8-15
-  bool rx_pin_in_high_byte_ = false;  // 接收引脚输入高字节。
+  bool rx_pin_in_high_byte_ = false;  // 接收引脚输入高字节
 
-  std::optional<DigitalIn> rx_;  // 接收。
+  std::optional<DigitalIn> rx_;  // 接收
 
   // Aligned for 32-bit access.  This would likely already be properly
   // aligned, but it doesn't hurt to be extra careful.
-  // DMA 采集到的引脚电平序列，供提取编码器帧。
+  // DMA 采集到的引脚电平序列，供提取编码器帧
   alignas(4) std::array<uint8_t, kBufferSize> buffer_ = {};
 
-  uint32_t last_query_start_us_ = 0;  // 最近一次向编码器发出查询的时间戳，单位为微秒。
+  uint32_t last_query_start_us_ = 0;  // 最近一次向编码器发出查询的时间戳，单位为微秒
 
-  AbsoluteEncoderValidator validator_;  // 用于判断绝对位置读数何时可用。
+  AbsoluteEncoderValidator validator_;  // 用于判断绝对位置读数何时可用
 };
 
 }

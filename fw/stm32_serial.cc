@@ -19,8 +19,8 @@
 namespace moteus {
 
 namespace {
-// 计算采用 16 倍过采样时可用的最高波特率。
-// uart：UART 接口或其配置。
+// 计算采用 16 倍过采样时可用的最高波特率
+// uart：UART 接口或其配置
 int32_t GetMax16OversamplingBaud(UARTName uart) {
   switch (uart) {
     case UART_1:
@@ -38,8 +38,8 @@ int32_t GetMax16OversamplingBaud(UARTName uart) {
   return 0;
 }
 
-// 使能 UART。
-// uart：UART 接口或其配置。
+// 使能 UART
+// uart：UART 接口或其配置
 void EnableUart(USART_TypeDef* uart) {
 #if defined (USART1_BASE)
   if (uart == USART1) {
@@ -130,14 +130,14 @@ void EnableUart(USART_TypeDef* uart) {
 
 }
 
-// Stm32 串行。
-// options：初始化或执行本操作时采用的选项。
+// Stm32 串行
+// options：初始化或执行本操作时采用的选项
 Stm32Serial::Stm32Serial(const Options& options) {
   uart_= [&]() {
-    // UART 发送。
+    // UART 发送
     const auto uart_tx = static_cast<UARTName>(
         pinmap_peripheral(options.tx, PinMap_UART_TX));
-    // UART 接收。
+    // UART 接收
     const auto uart_rx = static_cast<UARTName>(
         pinmap_peripheral(options.rx, PinMap_UART_RX));
     return reinterpret_cast<USART_TypeDef*>(pinmap_merge(uart_tx, uart_rx));
@@ -174,7 +174,7 @@ Stm32Serial::Stm32Serial(const Options& options) {
 
   huart_.Init.HwFlowCtl = UART_HWCONTROL_NONE;
 
-  // 16 过采样波特率上限。
+  // 16 过采样波特率上限
   const int32_t max_16oversampling_baud =
       GetMax16OversamplingBaud(uart_name());
   huart_.Init.OverSampling =

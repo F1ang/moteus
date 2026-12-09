@@ -22,10 +22,10 @@ namespace moteus {
 class Stm32DigitalMonitor {
  public:
   // 直接读取GPIO硬件 寄存器版
-  // pin：当前配置或访问的硬件引脚。
+  // pin：当前配置或访问的硬件引脚
   Stm32DigitalMonitor(PinName pin) {
-    const uint32_t port_index1 = STM_PORT(pin);  // 端口索引 1。
-    // GPIO 接口或其配置。
+    const uint32_t port_index1 = STM_PORT(pin);  // 端口索引 1
+    // GPIO 接口或其配置
     GPIO_TypeDef* gpio = reinterpret_cast<GPIO_TypeDef*>([&]() {
       switch (port_index1) {
         case PortA: return GPIOA_BASE;
@@ -42,14 +42,14 @@ class Stm32DigitalMonitor {
     mask_ = static_cast<uint32_t>(1 << (static_cast<uint32_t>(pin) & 0xf));
   }
 
-  // 从当前接口读取数据。
+  // 从当前接口读取数据
   bool read() {
     return (*reg_in_ & mask_) != 0;
   }
 
  private:
-  volatile uint32_t* reg_in_ = nullptr;  // 寄存器输入。
-  uint32_t mask_ = 0;  // 掩码。
+  volatile uint32_t* reg_in_ = nullptr;  // 寄存器输入
+  uint32_t mask_ = 0;  // 掩码
 };
 
 }

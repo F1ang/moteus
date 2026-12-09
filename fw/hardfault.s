@@ -5,7 +5,7 @@
 .global HardFault_Handler
 .extern hard_fault_handler_c
 
-@ 根据异常返回值选择主栈或进程栈，将栈帧地址放入 R0 后交给 C 处理函数。
+@ 根据异常返回值选择主栈或进程栈，将栈帧地址放入 R0 后交给 C 处理函数
 HardFault_Handler:
   TST LR, #4
   ITE EQ

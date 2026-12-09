@@ -5420,7 +5420,7 @@ z
     </g>
    </g>
    <g id="text_34">
-    <!-- 圆点标记 CC4 比较事件（CCR4 = ARR）。ADC 在 LPTIM1_OUT 上升沿启动，链路延迟未展开。 -->
+    <!-- 圆点标记 CC4 比较事件（CCR4 = ARR）。ADC 在 LPTIM1_OUT 上升沿启动，链路延迟未展开 -->
     <g style="fill: #4b6079" transform="translate(61.92 422.843962) scale(0.1296 -0.1296)">
      <defs>
       <path id="MicrosoftYaHei-5a4" d="M 431 5047 
@@ -11905,7 +11905,7 @@ z
     </g>
    </g>
    <g id="text_52">
-    <!-- ADC 仍每个载波周期触发，控制每两个载波周期执行一次。例 60 kHz PWM / 30 kHz FOC。 -->
+    <!-- ADC 仍每个载波周期触发，控制每两个载波周期执行一次。例 60 kHz PWM / 30 kHz FOC -->
     <g style="fill: #ffffff" transform="translate(216.72 729.034052) scale(0.1368 -0.1368)">
      <defs>
       <path id="MicrosoftYaHei-451" d="M 4294 2916 
@@ -12571,7 +12571,7 @@ z
     </g>
    </g>
    <g id="text_53">
-    <!-- 时间轴按默认频率计算。控制流程依当前工作区源码绘制，尚无示波器实测。 -->
+    <!-- 时间轴按默认频率计算。控制流程依当前工作区源码绘制，尚无示波器实测 -->
     <g style="fill: #4b6079" transform="translate(61.92 768.99387) scale(0.1224 -0.1224)">
      <defs>
       <path id="MicrosoftYaHei-af8" d="M 2775 4078 

@@ -32,11 +32,11 @@ class CuiAmt22 {
  public:
   using Options = Stm32Spi::Options;
 
-  // 初始化 CuiAmt22 实例。
-  // options：初始化或执行本操作时采用的选项。
+  // 初始化 CuiAmt22 实例
+  // options：初始化或执行本操作时采用的选项
   CuiAmt22(const Options& options)
       : spi_([&]() {
-               auto options_copy = options;  // 选项副本。
+               auto options_copy = options;  // 选项副本
                options_copy.width = 8;
                options_copy.mode = 0;
                return options_copy;
@@ -46,10 +46,10 @@ class CuiAmt22 {
 
   // SPI数据收发
   /// @return true if we finished reading the sensor and updated the value
-  // 在中断上下文更新本模块的运行状态。
-  // status：供调用方读取或更新的运行状态。
+  // 在中断上下文更新本模块的运行状态
+  // status：供调用方读取或更新的运行状态
   bool ISR_Update(aux::Spi::Status *status) MOTEUS_CCM_ATTRIBUTE {
-    uint16_t value = 0;  // 处理中的数值。
+    uint16_t value = 0;  // 处理中的数值
     switch (state_) {
       case State::kClearCs: { // CS 拉低，开始一次通信
         cs_->clear();
@@ -83,10 +83,10 @@ class CuiAmt22 {
 
         // Check parity - from page 2 of the datasheet:
         // https://www.sameskydevices.com/product/resource/amt22.pdf
-        const bool received_even_parity = value >> 14 & 1;  // 已接收偶奇偶校验。
-        const bool received_odd_parity = value >> 15 & 1;  // 已接收奇奇偶校验。
+        const bool received_even_parity = value >> 14 & 1;  // 已接收偶奇偶校验
+        const bool received_odd_parity = value >> 15 & 1;  // 已接收奇奇偶校验
 
-        // 计算所得奇奇偶校验。
+        // 计算所得奇奇偶校验
         const bool calculated_odd_parity = !(
             (value >> 13 & 1) ^
             (value >> 11 & 1) ^
@@ -96,7 +96,7 @@ class CuiAmt22 {
             (value >> 3  & 1) ^
             (value >> 1  & 1)
         );
-        // 计算所得偶奇偶校验。
+        // 计算所得偶奇偶校验
         const bool calculated_even_parity = !(
             (value >> 12 & 1) ^
             (value >> 10 & 1) ^
@@ -131,8 +131,8 @@ class CuiAmt22 {
   }
 
  private:
-  Stm32Spi spi_;  // SPI 接口或其配置。
-  std::optional<Stm32DigitalOutput> cs_;  // 片选。
+  Stm32Spi spi_;  // SPI 接口或其配置
+  std::optional<Stm32DigitalOutput> cs_;  // 片选
 
   enum class State {
     kClearCs,
@@ -141,9 +141,9 @@ class CuiAmt22 {
     kFinishSecondByte,
   };
 
-  State state_ = State::kClearCs;  // 跨调用保留的运行状态。
-  uint8_t buffer_[2] = {};  // 接收或暂存本次传输的数据。
-  uint16_t n_ignored_samples_ = 0;  // n 忽略样本。
+  State state_ = State::kClearCs;  // 跨调用保留的运行状态
+  uint8_t buffer_[2] = {};  // 接收或暂存本次传输的数据
+  uint16_t n_ignored_samples_ = 0;  // n 忽略样本
 };
 
 }

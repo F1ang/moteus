@@ -71,7 +71,7 @@ enum class errc {
   kLimitFetJunctionTemperature = 106, // servo.fet_junction_fault_temperature
 };
 
-// 生成误差代码。
+// 生成误差代码
 mjlib::micro::error_code make_error_code(errc);
 }
 
@@ -79,9 +79,9 @@ namespace mjlib {
 namespace base {
 template <>
 struct IsEnum<moteus::errc> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征。
+  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
 
-  // 返回映射。
+  // 返回映射
   static constexpr std::array<std::pair<moteus::errc, const char*>, 0> map() {
     return {{}};
   }

@@ -47,11 +47,11 @@
 #endif
 
 extern "C" {
-  uint32_t kMoteusFirmwareVersion = MOTEUS_FIRMWARE_VERSION;  // Moteus 固件版本。
+  uint32_t kMoteusFirmwareVersion = MOTEUS_FIRMWARE_VERSION;  // Moteus 固件版本
 }
 
-auto* const MyDWT = DWT;  // 访问内核周期计数器的寄存器接口。
-auto* const MyFLASH = FLASH;  // My 闪存。
+auto* const MyDWT = DWT;  // 访问内核周期计数器的寄存器接口
+auto* const MyFLASH = FLASH;  // My 闪存
 
 using namespace moteus;
 namespace micro = mjlib::micro;
@@ -71,7 +71,7 @@ void SetupClock() {
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     __HAL_RCC_PWR_CLK_ENABLE();
 
-    RCC_ClkInitTypeDef RCC_ClkInitStruct;  // RCC 时钟初始化结构。
+    RCC_ClkInitTypeDef RCC_ClkInitStruct;  // RCC 时钟初始化结构
 
     RCC_ClkInitStruct.ClockType      = (RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2);
     RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
@@ -83,7 +83,7 @@ void SetupClock() {
       mbed_die();
     }
 
-    RCC_PeriphCLKInitTypeDef PeriphClkInit = {};  // 外设时钟初始化。
+    RCC_PeriphCLKInitTypeDef PeriphClkInit = {};  // 外设时钟初始化
 
     PeriphClkInit.PeriphClockSelection =
         RCC_PERIPHCLK_FDCAN |
@@ -136,39 +136,39 @@ void SetupClock() {
 
 #if defined(TARGET_STM32G4)
 extern "C" {
-extern char _sccmram;  // 链接脚本定义的 CCM RAM 段起始地址。
-extern char _siccmram;  // CCM RAM 初始化数据在镜像中的起始地址。
-extern char _eccmram;  // 链接脚本定义的 CCM RAM 段结束地址。
-extern char _sccmram;  // 链接脚本定义的 CCM RAM 段起始地址。
+extern char _sccmram;  // 链接脚本定义的 CCM RAM 段起始地址
+extern char _siccmram;  // CCM RAM 初始化数据在镜像中的起始地址
+extern char _eccmram;  // 链接脚本定义的 CCM RAM 段结束地址
+extern char _sccmram;  // 链接脚本定义的 CCM RAM 段起始地址
 }
 #endif
 
 namespace moteus {
-volatile uint8_t g_measured_hw_family;  // g 实测硬件硬件系列。
-volatile uint8_t g_measured_hw_rev;  // g 实测硬件硬件修订号。
-volatile uint8_t g_measured_hw_pins;  // g 实测硬件引脚。
-MoteusHwPins g_hw_pins;  // g 硬件引脚。
+volatile uint8_t g_measured_hw_family;  // g 实测硬件硬件系列
+volatile uint8_t g_measured_hw_rev;  // g 实测硬件硬件修订号
+volatile uint8_t g_measured_hw_pins;  // g 实测硬件引脚
+MoteusHwPins g_hw_pins;  // g 硬件引脚
 }
 
 namespace {
 struct CanConfig {
-  uint32_t prefix = 0;  // 前缀。
+  uint32_t prefix = 0;  // 前缀
 
   template <typename Archive>
-  // 通过归档器 a 逐项访问可序列化的字段。
+  // 通过归档器 a 逐项访问可序列化的字段
   void Serialize(Archive* a) {
     a->Visit(MJ_NVP(prefix));
   }
 
-  // 逐项比较影响 CAN 配置的字段。
-  // rhs：右操作数。
+  // 逐项比较影响 CAN 配置的字段
+  // rhs：右操作数
   bool operator==(const CanConfig& rhs) const {
     return prefix == rhs.prefix;
   }
 };
 }
 
-// 进入程序主流程。
+// 进入程序主流程
 int main(void) {
 #if defined(TARGET_STM32G4)
   // 初始化 CCMRAM，将 Flash 中的初始数据复制到 RAM
@@ -224,7 +224,7 @@ int main(void) {
 
   // 初始化 CAN-FD 控制器及通信参数
   FDCan fdcan([]() {
-      FDCan::Options options;  // 初始化或执行本操作时采用的选项。
+      FDCan::Options options;  // 初始化或执行本操作时采用的选项
 
       // 配置 CAN 发送和接收引脚
       options.td = g_hw_pins.can_td;
@@ -259,7 +259,7 @@ int main(void) {
   multiplex::MicroServer multiplex_protocol(
       &pool, &multi_transport,
       []() {
-        multiplex::MicroServer::Options options;  // 初始化或执行本操作时采用的选项。
+        multiplex::MicroServer::Options options;  // 初始化或执行本操作时采用的选项
         options.max_tunnel_streams = 3;
         return options;
       }());
@@ -323,8 +323,8 @@ int main(void) {
   telemetry_manager.Register("git", &git_info);
 
   // 当前 CAN 配置和上一次应用的 CAN 配置
-  // can_config：CAN 配置。
-  // old_can_config：上一次应用到 CAN 控制器的配置。
+  // can_config：CAN 配置
+  // old_can_config：上一次应用到 CAN 控制器的配置
   CanConfig can_config, old_can_config;
 
   // 初始化旧设备 ID，确保首次执行过滤器更新
@@ -444,7 +444,7 @@ int main(void) {
     // 获取当前微秒时间，计算距离上次调度基准的时间差
     const auto new_time = timer.read_us();
 
-    const auto delta_us = MillisecondTimer::subtract_us(new_time, old_time);  // 距上次操作经过的微秒数。
+    const auto delta_us = MillisecondTimer::subtract_us(new_time, old_time);  // 距上次操作经过的微秒数
 
     // 主循环延迟达到 4ms 时，触发时序违规故障
     if (moteus_controller.bldc_servo()->config().timing_fault &&
@@ -488,7 +488,7 @@ int main(void) {
 
 
 extern "C" {
-  // 进入不可恢复错误的终止流程。
+  // 进入不可恢复错误的终止流程
   void abort() {
     mbed_die();
   }

@@ -28,20 +28,14 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
   static constexpr uint32_t kBrsFlag = 0x01; // 波特率切换
   static constexpr uint32_t kFdcanFlag = 0x02; // CAN FD 帧
 
-  // 初始化 FDCanMicroServer 实例。
-  // can：CAN 对应的数据。
   FDCanMicroServer(FDCan* can) : fdcan_(can) {}
 
-  // 设置通信帧的地址前缀。
-  // can_prefix：CAN 前缀。
+  // 设置通信帧的地址前缀
   void SetPrefix(uint32_t can_prefix) {
     can_prefix_ = can_prefix;
   }
 
   // 异步接收数据
-  // header：帧头。
-  // data：本次传输使用的数据缓冲区。
-  // callback：操作完成或事件发生时调用的回调。
   void AsyncRead(Header* header,
                  const mjlib::base::string_span& data,
                  const mjlib::micro::SizeCallback& callback) override {
@@ -52,10 +46,6 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
   }
 
   // 异步发送数据
-  // header：帧头。
-  // data：本次传输使用的数据缓冲区。
-  // query_header：查询帧头。
-  // callback：操作完成或事件发生时调用的回调。
   void AsyncWrite(const Header& header,
                   const std::string_view& data,
                   const Header& query_header,
@@ -65,13 +55,12 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
     // zero-length frame (RoundUpDlc returns 0 above 64).
     MJ_ASSERT(data.size() <= sizeof(buf_));
     const auto actual_dlc = RoundUpDlc(data.size()); // 8bytes后 CANFD+4
-    // 标识。
     const uint32_t id =
         ((header.source & 0xff) << 8) |
         (header.destination & 0xff) |
-        (can_prefix_ << 16); // id
+        (can_prefix_ << 16);
 
-    FDCan::SendOptions send_options;  // 发送选项。
+    FDCan::SendOptions send_options;
     send_options.bitrate_switch =
         (query_header.flags & kBrsFlag) ?
         FDCan::Override::kRequire : FDCan::Override::kDisable;
@@ -85,7 +74,7 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
       fdcan_->Send(id, data, send_options);
     } else {
       std::memcpy(buf_, data.data(), data.size());
-      // 当前遍历位置的索引。
+      // 当前遍历位置的索引
       for (size_t i = data.size(); i < actual_dlc; i++) {
         buf_[i] = 0x50;
       }
@@ -96,7 +85,7 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
   }
 
   Properties properties() const override { // 最大数据长度
-    Properties properties;  // 属性。
+    Properties properties;  // 属性
     properties.max_size = 64;
     return properties;
   }
@@ -105,7 +94,7 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
   void Poll() { // 接收数据
     if (!current_read_header_) { return; }
 
-    const auto status = fdcan_->status();  // 供调用方读取或更新的运行状态。
+    const auto status = fdcan_->status();  // 供调用方读取或更新的运行状态
     if (status.BusOff) { // BusOff
       fdcan_->RecoverBusOff();
       can_reset_count_++;
@@ -133,8 +122,8 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
         | ((fdcan_header_.FDFormat == FDCAN_FD_CAN) ? kFdcanFlag : 0)
         ;
 
-    auto copy = current_read_callback_;  // 副本。
-    auto bytes = current_read_header_->size;  // 字节。
+    auto copy = current_read_callback_;  // 副本
+    auto bytes = current_read_header_->size;  // 字节
 
     current_read_callback_ = {};
     current_read_header_ = {};
@@ -144,7 +133,7 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
   }
 
   // CAN FD 数据长度
-  // value：处理中的数值。
+  // value：处理中的数值
   static size_t RoundUpDlc(size_t value) {
     if (value == 0) { return 0; }
     if (value == 1) { return 1; }
@@ -168,20 +157,20 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
     return 0;
   }
 
-  // 返回 CAN 复位计数。
+  // 返回 CAN 复位计数
   uint32_t can_reset_count() const { return can_reset_count_; }
 
  private:
-  FDCan* const fdcan_;  // FDCAN 接口或其配置。
+  FDCan* const fdcan_;  // FDCAN 接口或其配置
 
-  mjlib::micro::SizeCallback current_read_callback_;  // 当前读取回调。
-  Header* current_read_header_ = nullptr;  // 当前读取帧头。
-  mjlib::base::string_span current_read_data_;  // 当前读取数据。
+  mjlib::micro::SizeCallback current_read_callback_;  // 当前读取回调
+  Header* current_read_header_ = nullptr;  // 当前读取帧头
+  mjlib::base::string_span current_read_data_;  // 当前读取数据
 
-  FDCAN_RxHeaderTypeDef fdcan_header_ = {};  // FDCAN 帧头。
-  char buf_[64] = {};  // 缓冲区。
-  uint32_t can_prefix_ = 0;  // CAN 前缀。
-  uint32_t can_reset_count_ = 0;  // 已累计的 CAN 总线恢复次数。
+  FDCAN_RxHeaderTypeDef fdcan_header_ = {};  // FDCAN 帧头
+  char buf_[64] = {};  // 缓冲区
+  uint32_t can_prefix_ = 0;  // CAN 前缀
+  uint32_t can_reset_count_ = 0;  // 已累计的 CAN 总线恢复次数
 };
 
 }

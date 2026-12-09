@@ -32,12 +32,12 @@ class MotorDriver {
   };
 
   /// Start the process of turning on or off the driver.
-  // 启动功率驱动器的使能或禁用序列。
+  // 启动功率驱动器的使能或禁用序列
   virtual EnableResult StartEnable(bool) = 0;
 
   /// Enable power to the output stage.
   virtual void PowerOn() = 0; // 功率级控制
-  // 关闭输出功率级。
+  // 关闭输出功率级
   virtual void PowerOff() = 0;
 
   /// Return true if the driver is currently reporting a fault.

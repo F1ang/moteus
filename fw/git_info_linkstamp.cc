@@ -16,8 +16,8 @@
 
 namespace moteus {
 
-char kGitHash[41] = BUILD_SCM_REVISION;  // 构建所对应的 Git 提交哈希。
-char kGitDirty[10] = BUILD_SCM_STATUS;  // 构建时记录的工作树修改状态。
-uint64_t kGitTimestamp = BUILD_TIMESTAMP;  // 构建系统提供的时间戳。
+char kGitHash[41] = BUILD_SCM_REVISION;  // 构建所对应的 Git 提交哈希
+char kGitDirty[10] = BUILD_SCM_STATUS;  // 构建时记录的工作树修改状态
+uint64_t kGitTimestamp = BUILD_TIMESTAMP;  // 构建系统提供的时间戳
 
 }

@@ -24,28 +24,28 @@ namespace moteus {
 
 class Uuid {
  public:
-  // 初始化 Uuid 实例。
-  // config：本模块使用的配置。
+  // 初始化 Uuid 实例
+  // config：本模块使用的配置
   Uuid(mjlib::micro::PersistentConfig& config);
 
   struct Data {
-    std::array<uint8_t, 16> uuid = {};  // 返回设备的唯一标识。
+    std::array<uint8_t, 16> uuid = {};  // 返回设备的唯一标识
 
     template <typename Archive>
-    // 通过归档器 a 逐项访问可序列化的字段。
+    // 通过归档器 a 逐项访问可序列化的字段
     void Serialize(Archive* a) {
       a->Visit(MJ_NVP(uuid));
     }
   };
 
-  // 返回设备的唯一标识。
+  // 返回设备的唯一标识
   const uint8_t* uuid() const;
 
  private:
-  // 更新 Uuid 的运行状态。
+  // 更新 Uuid 的运行状态
   void Update();
 
-  Data data_;  // 数据。
+  Data data_;  // 数据
 };
 
 }

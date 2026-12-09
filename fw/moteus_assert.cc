@@ -22,10 +22,10 @@
 namespace mjlib {
 namespace base {
 
-// 记录断言失败的位置并进入故障处理流程。
-// expression：表达式。
-// filename：源文件名。
-// line：行。
+// 记录断言失败的位置并进入故障处理流程
+// expression：表达式
+// filename：源文件名
+// line：行
 void assertion_failed(const char* expression, const char* filename, int line) {
   mbed_assert_internal(expression, filename, line);
 }
@@ -44,12 +44,12 @@ void mbed_die(void) { // 断言故障处理
   // gpio_init_out with NC leaves the gpio_t's mask/reg_set/reg_clr
   // uninitialized, and the subsequent gpio_write would dereference a
   // garbage stack pointer.  Just spin in that case.
-  const auto led_pin = moteus::g_hw_pins.debug_led1;  // 指示灯引脚。
+  const auto led_pin = moteus::g_hw_pins.debug_led1;  // 指示灯引脚
   if (led_pin == NC) {
     for (;;) {}
   }
 
-  gpio_t led;  // 指示灯。
+  gpio_t led;  // 指示灯
   gpio_init_out(&led, led_pin);
 
   // Now flash an actual LED.
