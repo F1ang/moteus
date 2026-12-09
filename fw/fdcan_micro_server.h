@@ -54,7 +54,7 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
     // larger payload would overrun buf_ and silently get sent as a
     // zero-length frame (RoundUpDlc returns 0 above 64).
     MJ_ASSERT(data.size() <= sizeof(buf_));
-    const auto actual_dlc = RoundUpDlc(data.size()); // 8bytes后 CANFD+4
+    const auto actual_dlc = RoundUpDlc(data.size());
     const uint32_t id =
         ((header.source & 0xff) << 8) |
         (header.destination & 0xff) |
@@ -74,7 +74,6 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
       fdcan_->Send(id, data, send_options);
     } else {
       std::memcpy(buf_, data.data(), data.size());
-      // 当前遍历位置的索引
       for (size_t i = data.size(); i < actual_dlc; i++) {
         buf_[i] = 0x50;
       }
@@ -90,11 +89,11 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
     return properties;
   }
 
-  // AsyncRead 提出接收请求，Poll 负责实际轮询硬件并完成请求
-  void Poll() { // 接收数据
+  // 轮询接收
+  void Poll() {
     if (!current_read_header_) { return; }
 
-    const auto status = fdcan_->status();  // 供调用方读取或更新的运行状态
+    const auto status = fdcan_->status();
     if (status.BusOff) { // BusOff
       fdcan_->RecoverBusOff();
       can_reset_count_++;
@@ -132,8 +131,7 @@ class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer {
     copy(mjlib::micro::error_code(), bytes);
   }
 
-  // CAN FD 数据长度
-  // value：处理中的数值
+  // CAN 数据长度
   static size_t RoundUpDlc(size_t value) {
     if (value == 0) { return 0; }
     if (value == 1) { return 1; }

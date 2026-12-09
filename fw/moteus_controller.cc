@@ -31,24 +31,6 @@ using mjlib::base::Limit;
 
 namespace moteus {
 
-// CAN 报文
-//    ↓
-// Multiplex 解码
-//    ↓
-// MoteusController::Write()
-//    ↓
-// CommandData
-//    ↓
-// MoteusController::Poll()
-//    ↓
-// BldcServo::Command()
-//    ↓
-// 位置控制 / 电流控制
-//    ↓
-// FOC
-//    ↓
-// PWM 输出
-
 using Value = multiplex::MicroServer::Value;
 
 namespace {
@@ -706,23 +688,11 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     bldc_.Start();
   }
 
-  // 不是立即执行电机控制，而是先组装命令，再由 Poll() 提交给 BldcServo
-  // CAN 接收到目标位置和速度
-  //           ↓
-  // Write() 更新 command_
-  //           ↓
-  // command_valid_ = true
-  //           ↓
-  // Poll()
-  //           ↓
-  // bldc_.Command(command_)
-  //           ↓
-  // 电机执行控制
   void Poll() {
     // Check to see if we have a command to send out.
     if (command_valid_) {
       command_valid_ = false;
-      bldc_.Command(command_);
+      bldc_.Command(command_); // 双缓冲指令传递
     }
     aux1_port_.Poll();
     aux2_port_.Poll();
@@ -753,9 +723,9 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
     return kAccept;
   }
 
-  // 上位机控制命令的核心入口
-  // reg：访问的寄存器地址或编号
-  // value：处理中的数值
+  // 发送电机状态数据
+  // reg cmd
+  // value 数据
   WriteAction Write(multiplex::MicroServer::Register reg,
                     const multiplex::MicroServer::Value& value) override
       __attribute__ ((optimize("O3"))){
@@ -775,7 +745,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       }
 
       case Register::kPwmPhaseA: {
-        command_.pwm.a = ReadPwm(value);
+        command_.pwm.a = ReadPwm(value); // 解码数据后作为目标值
         return kSuccess;
       }
       case Register::kPwmPhaseB: {
@@ -826,11 +796,11 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
         command_.theta_rate = ReadVelocity(value) * kPi;
         return kSuccess;
       }
-      case Register::kCommandPosition: { // 写入目标位置
+      case Register::kCommandPosition: {
         command_.position = ReadPosition(value);
         return kSuccess;
       }
-      case Register::kCommandVelocity: { // 写入目标速度
+      case Register::kCommandVelocity: {
         command_.velocity = ReadVelocity(value);
         return kSuccess;
       }
@@ -1046,13 +1016,11 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
   }
 
   // 返回编码器数值
-  // index：索引，用于选择当前元素或通道
   const MotorPosition::SourceStatus& encoder_value(int index) const {
     return bldc_.motor_position().sources[index];
   }
 
   // 返回编码器配置
-  // index：索引，用于选择当前元素或通道
   const MotorPosition::SourceConfig& encoder_config(int index) const {
     return bldc_.motor_position_config()->sources[index];
   }
@@ -1078,7 +1046,7 @@ class MoteusController::Impl : public multiplex::MicroServer::Server {
       case Register::kMode: { // 读取模式
         return IntMapping(static_cast<int8_t>(bldc_.status().mode), type);
       }
-      case Register::kPosition: {
+      case Register::kPosition: { // 实际位置
         return ScalePosition(bldc_.status().position, type);
       }
       case Register::kVelocity: {

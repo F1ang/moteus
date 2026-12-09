@@ -333,8 +333,11 @@ class BldcServoControl { // 通用的电机控制逻辑
   /// Process a command, applying defaults and transforming positions.
   /// This mirrors the logic in BldcServo::Impl::Command but without
   /// double-buffering.  Returns an error code if the command is invalid.
-  // data：供当前操作读取或更新的数据
-  errc PrepareCommand(CommandData* data) { // 处理上位机控制指令
+  // 控制指令预处理
+  errc PrepareCommand(CommandData* data) {
+    // 设置默认参数
+    // 位置数据转换
+    // 指令合法性检查
     if (data->mode == kFault ||
         data->mode == kEnabling ||
         data->mode == kCalibrating ||

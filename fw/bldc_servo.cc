@@ -265,21 +265,21 @@ class BldcServo::Impl : public BldcServoControl<BldcServo::Impl> {
     // so we need to update this atomically.
     // 双缓冲机制
     CommandData* next = next_data_;
-    *next = data;
+    *next = data; // 复制控制命令
 
     // Apply defaults, transform positions, and validate the command.
-    errc err = PrepareCommand(next);  // 误差
+    errc err = PrepareCommand(next); // 状态码
 
-    telemetry_data_ = *next;
+    telemetry_data_ = *next; // 更新遥测数据
 
     if (err != errc::kSuccess) {
-      volatile auto* mode_volatile = &status_.mode;  // 模式异步可见
-      volatile auto* fault_volatile = &status_.fault;  // 故障异步可见
+      volatile auto* mode_volatile = &status_.mode;
+      volatile auto* fault_volatile = &status_.fault;
       *fault_volatile = err;
       *mode_volatile = kFault;
     }
 
-    std::swap(current_data_, next_data_);
+    std::swap(current_data_, next_data_); // 交换 current_data_ 和 next_data_
   }
 
   // 供调用方读取或更新的运行状态
@@ -1685,7 +1685,7 @@ void BldcServo::Command(const CommandData& data) {
   impl_->Command(data);
 }
 
-// 供调用方读取或更新的运行状态
+// 电机运行状态数据->PC
 const BldcServo::Status& BldcServo::status() const {
   return impl_->status();
 }
