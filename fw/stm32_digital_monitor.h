@@ -16,40 +16,50 @@
 
 #include "mbed.h"
 
-namespace moteus {
+namespace moteus
+{
 
 /// Read a digital input, but without configuring it in any way.
-class Stm32DigitalMonitor {
- public:
-  // 直接读取GPIO硬件 寄存器版
-  // pin：当前配置或访问的硬件引脚
-  Stm32DigitalMonitor(PinName pin) {
-    const uint32_t port_index1 = STM_PORT(pin);  // 端口索引 1
-    // GPIO 接口或其配置
-    GPIO_TypeDef* gpio = reinterpret_cast<GPIO_TypeDef*>([&]() {
-      switch (port_index1) {
-        case PortA: return GPIOA_BASE;
-        case PortB: return GPIOB_BASE;
-        case PortC: return GPIOC_BASE;
-        case PortD: return GPIOD_BASE;
-        case PortE: return GPIOE_BASE;
-        case PortF: return GPIOF_BASE;
-      }
-      MJ_ASSERT(false);
-      return GPIOA_BASE;
-      }());
-    reg_in_ = &gpio->IDR;
-    mask_ = static_cast<uint32_t>(1 << (static_cast<uint32_t>(pin) & 0xf));
-  }
+class Stm32DigitalMonitor
+{
+public:
+    // 直接读取GPIO硬件 寄存器版
+    // pin：当前配置或访问的硬件引脚
+    Stm32DigitalMonitor(PinName pin)
+    {
+        const uint32_t port_index1 = STM_PORT(pin); // 端口索引 1
+        // GPIO 接口或其配置
+        GPIO_TypeDef *gpio = reinterpret_cast<GPIO_TypeDef *>([&]() {
+            switch (port_index1) {
+            case PortA:
+                return GPIOA_BASE;
+            case PortB:
+                return GPIOB_BASE;
+            case PortC:
+                return GPIOC_BASE;
+            case PortD:
+                return GPIOD_BASE;
+            case PortE:
+                return GPIOE_BASE;
+            case PortF:
+                return GPIOF_BASE;
+            }
+            MJ_ASSERT(false);
+            return GPIOA_BASE;
+        }());
+        reg_in_ = &gpio->IDR;
+        mask_ = static_cast<uint32_t>(1 << (static_cast<uint32_t>(pin) & 0xf));
+    }
 
-  // 从当前接口读取数据
-  bool read() {
-    return (*reg_in_ & mask_) != 0;
-  }
+    // 从当前接口读取数据
+    bool read()
+    {
+        return (*reg_in_ & mask_) != 0;
+    }
 
- private:
-  volatile uint32_t* reg_in_ = nullptr;  // 寄存器输入
-  uint32_t mask_ = 0;  // 掩码
+private:
+    volatile uint32_t *reg_in_ = nullptr; // 寄存器输入
+    uint32_t mask_ = 0; // 掩码
 };
 
-}
+} // namespace moteus

@@ -15,7 +15,8 @@
 #define BOOST_TEST_MODULE moteus
 #include <boost/test/unit_test.hpp>
 
-namespace moteus {
+namespace moteus
+{
 volatile uint8_t g_measured_hw_family = 0;
 volatile uint8_t g_measured_hw_rev = 7;
-}
+} // namespace moteus

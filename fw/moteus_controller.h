@@ -25,48 +25,43 @@
 #include "fw/system_info.h"
 #include "fw/uuid.h"
 
-namespace moteus {
+namespace moteus
+{
 
 class MultiTransportDatagramServer; // 前向声明
 
 /// Glues together the various pieces of hardware that make a moteus
 /// controller board.
-class MoteusController {
- public:
-  // 初始化 MoteusController 实例
-  // config：本模块使用的配置
-  // command_manager：注册并分派诊断命令
-  // telemetry_manager：注册可供上位机读取的遥测数据
-  // multiplex_protocol：多路复用协议
-  MoteusController(mjlib::micro::Pool*,
-                   mjlib::micro::PersistentConfig* config,
-                   mjlib::micro::CommandManager* command_manager,
-                   mjlib::micro::TelemetryManager* telemetry_manager,
-                   mjlib::multiplex::MicroServer* multiplex_protocol,
-                   MultiTransportDatagramServer*,
-                   ClockManager*,
-                   SystemInfo*,
-                   MillisecondTimer*,
-                   FirmwareInfo*,
-                   Uuid*); // 对外提供接口
-  // 结束 MoteusController 实例的生命周期
-  ~MoteusController();
+class MoteusController
+{
+public:
+    // 初始化 MoteusController 实例
+    // config：本模块使用的配置
+    // command_manager：注册并分派诊断命令
+    // telemetry_manager：注册可供上位机读取的遥测数据
+    // multiplex_protocol：多路复用协议
+    MoteusController(mjlib::micro::Pool *, mjlib::micro::PersistentConfig *config, mjlib::micro::CommandManager *command_manager,
+                     mjlib::micro::TelemetryManager *telemetry_manager, mjlib::multiplex::MicroServer *multiplex_protocol,
+                     MultiTransportDatagramServer *, ClockManager *, SystemInfo *, MillisecondTimer *, FirmwareInfo *,
+                     Uuid *); // 对外提供接口
+    // 结束 MoteusController 实例的生命周期
+    ~MoteusController();
 
-  // 启动 MoteusController 的运行
-  void Start();
-  // 在主循环中推进待处理的工作
-  void Poll();
-  // 执行每毫秒调度一次的维护工作
-  void PollMillisecond();
+    // 启动 MoteusController 的运行
+    void Start();
+    // 在主循环中推进待处理的工作
+    void Poll();
+    // 执行每毫秒调度一次的维护工作
+    void PollMillisecond();
 
-  // 无刷电机伺服
-  BldcServo* bldc_servo();
+    // 无刷电机伺服
+    BldcServo *bldc_servo();
 
-  // 多路复用服务
-  mjlib::multiplex::MicroServer::Server* multiplex_server();
+    // 多路复用服务
+    mjlib::multiplex::MicroServer::Server *multiplex_server();
 
- private:
-  class Impl;
-  mjlib::micro::PoolPtr<Impl> impl_; // 具体对内实现
+private:
+    class Impl;
+    mjlib::micro::PoolPtr<Impl> impl_; // 具体对内实现
 };
-}
+} // namespace moteus

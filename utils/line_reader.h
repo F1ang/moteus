@@ -25,98 +25,95 @@
 #include "mjlib/base/system_error.h"
 #include "mjlib/io/async_stream.h"
 
-namespace moteus {
-namespace tool {
+namespace moteus
+{
+namespace tool
+{
 
-class LineReader {
- public:
-  struct Options {
-    bool verbose = false;
+class LineReader
+{
+public:
+    struct Options {
+        bool verbose = false;
 
-    Options& set_verbose(bool value) {
-      verbose = value;
-      return *this;
-    }
+        Options &set_verbose(bool value)
+        {
+            verbose = value;
+            return *this;
+        }
 
-    Options() {}
-  };
-
-  LineReader(mjlib::io::AsyncStream* stream, const Options& options = {})
-      : stream_(stream),
-        options_(options) {
-  }
-
-  ~LineReader() {
-  }
-
-  boost::asio::awaitable<std::optional<std::string>> ReadLine() {
-    boost::system::error_code ec;
-    co_await boost::asio::async_read_until(
-        *stream_,
-        read_streambuf_,
-        '\n',
-        boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-    if (ec == boost::asio::error::operation_aborted) {
-      co_return std::optional<std::string>();
-    } else if (ec) {
-      throw mjlib::base::system_error(ec);
-    }
-    std::istream istr(&read_streambuf_);
-
-    std::string result;
-    std::getline(istr, result);
-
-    if (options_.verbose) {
-      fmt::print("< {}\n", result);
-    }
-    co_return result;
-  }
-
-  auto AtLeast(int size) {
-    return [this, size](auto, auto) -> size_t  {
-      return std::max<int>(0, size - this->read_streambuf_.size());
+        Options() {}
     };
-  }
 
-  boost::asio::awaitable<std::string> ReadBinaryBlob() {
-    boost::system::error_code ec;
-    co_await boost::asio::async_read(
-        *stream_,
-        read_streambuf_,
-        AtLeast(4),
-        boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-    // Surface the IO error rather than dropping it on the floor.
-    // Without this, a stream that delivered fewer than 4 bytes
-    // would later trip the gcount assertion below and ::abort().
-    if (ec) { throw mjlib::base::system_error(ec); }
+    LineReader(mjlib::io::AsyncStream *stream, const Options &options = {})
+        : stream_(stream)
+        , options_(options)
+    {
+    }
 
-    std::istream istr(&read_streambuf_);
-    uint32_t size = 0;
-    istr.read(reinterpret_cast<char*>(&size), sizeof(size));
-    MJ_ASSERT(istr.gcount() == sizeof(size));
+    ~LineReader() {}
 
-    co_await boost::asio::async_read(
-        *stream_,
-        read_streambuf_,
-        AtLeast(size),
-        boost::asio::redirect_error(boost::asio::use_awaitable, ec));
-    // Without this, a short payload would silently fall through to
-    // a zero-padded result and look successful to the caller.
-    if (ec) { throw mjlib::base::system_error(ec); }
+    boost::asio::awaitable<std::optional<std::string>> ReadLine()
+    {
+        boost::system::error_code ec;
+        co_await boost::asio::async_read_until(*stream_, read_streambuf_, '\n', boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        if (ec == boost::asio::error::operation_aborted) {
+            co_return std::optional<std::string>();
+        } else if (ec) {
+            throw mjlib::base::system_error(ec);
+        }
+        std::istream istr(&read_streambuf_);
 
-    std::string result;
-    result.resize(size);
+        std::string result;
+        std::getline(istr, result);
 
-    istr.read(&result[0], size);
-    co_return result;
-  }
+        if (options_.verbose) {
+            fmt::print("< {}\n", result);
+        }
+        co_return result;
+    }
 
- private:
-  mjlib::io::AsyncStream* const stream_;
-  const Options options_;
+    auto AtLeast(int size)
+    {
+        return [this, size](auto, auto) -> size_t { return std::max<int>(0, size - this->read_streambuf_.size()); };
+    }
 
-  boost::asio::streambuf read_streambuf_;
+    boost::asio::awaitable<std::string> ReadBinaryBlob()
+    {
+        boost::system::error_code ec;
+        co_await boost::asio::async_read(*stream_, read_streambuf_, AtLeast(4), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        // Surface the IO error rather than dropping it on the floor.
+        // Without this, a stream that delivered fewer than 4 bytes
+        // would later trip the gcount assertion below and ::abort().
+        if (ec) {
+            throw mjlib::base::system_error(ec);
+        }
+
+        std::istream istr(&read_streambuf_);
+        uint32_t size = 0;
+        istr.read(reinterpret_cast<char *>(&size), sizeof(size));
+        MJ_ASSERT(istr.gcount() == sizeof(size));
+
+        co_await boost::asio::async_read(*stream_, read_streambuf_, AtLeast(size), boost::asio::redirect_error(boost::asio::use_awaitable, ec));
+        // Without this, a short payload would silently fall through to
+        // a zero-padded result and look successful to the caller.
+        if (ec) {
+            throw mjlib::base::system_error(ec);
+        }
+
+        std::string result;
+        result.resize(size);
+
+        istr.read(&result[0], size);
+        co_return result;
+    }
+
+private:
+    mjlib::io::AsyncStream *const stream_;
+    const Options options_;
+
+    boost::asio::streambuf read_streambuf_;
 };
 
-}
-}
+} // namespace tool
+} // namespace moteus

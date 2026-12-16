@@ -18,43 +18,48 @@
 #include "serial_api_hal.h"
 #include "PeripheralPins.h"
 
-namespace moteus {
+namespace moteus
+{
 
 /// When constructed, this will configure the given serial port,
 /// including marking the relevant pins as alternate function.
 ///
 /// NOTE: Unlike the Mbed RawSerial class, this will use 8X
 /// oversampling when necessary to achieve higher baud rates.
-class Stm32Serial {
- public:
-  struct Options {
-    PinName tx = NC;  // 串行发送引脚
-    PinName rx = NC;  // 串行接收引脚
+class Stm32Serial
+{
+public:
+    struct Options {
+        PinName tx = NC; // 串行发送引脚
+        PinName rx = NC; // 串行接收引脚
 
-    int baud_rate = 115200;  // 串行链路的波特率
-  };
+        int baud_rate = 115200; // 串行链路的波特率
+    };
 
-  // 初始化 Stm32Serial 实例
-  Stm32Serial(const Options&);
+    // 初始化 Stm32Serial 实例
+    Stm32Serial(const Options &);
 
-  // 返回底层 UART 外设标识
-  UARTName uart_name() const {
-    return static_cast<UARTName>(reinterpret_cast<uint32_t>(uart_));
-  }
+    // 返回底层 UART 外设标识
+    UARTName uart_name() const
+    {
+        return static_cast<UARTName>(reinterpret_cast<uint32_t>(uart_));
+    }
 
-  // 获取底层 UART 接口
-  USART_TypeDef* uart() {
-    return uart_;
-  }
+    // 获取底层 UART 接口
+    USART_TypeDef *uart()
+    {
+        return uart_;
+    }
 
-  // 返回 HAL 使用的串口句柄
-  UART_HandleTypeDef* huart() {
-    return &huart_;
-  }
+    // 返回 HAL 使用的串口句柄
+    UART_HandleTypeDef *huart()
+    {
+        return &huart_;
+    }
 
- private:
-  USART_TypeDef* uart_ = nullptr;  // 用于收发串行数据的 UART 接口
-  UART_HandleTypeDef huart_{};  // HAL 使用的 UART 句柄
+private:
+    USART_TypeDef *uart_ = nullptr; // 用于收发串行数据的 UART 接口
+    UART_HandleTypeDef huart_{}; // HAL 使用的 UART 句柄
 };
 
-}
+} // namespace moteus

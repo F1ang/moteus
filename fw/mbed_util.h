@@ -16,17 +16,27 @@
 
 #include "mbed.h"
 
-namespace moteus {
+namespace moteus
+{
 
 // pull：上下拉
-inline PinMode MbedMapPull(aux::Pin::Pull pull) { // 引脚模式
-  switch (pull) {
-    case aux::Pin::kNone: { return PullNone; }
-    case aux::Pin::kPullUp: { return PullUp; }
-    case aux::Pin::kPullDown: { return PullDown; }
-    case aux::Pin::kOpenDrain: { return OpenDrain; }
-  }
-  return PullNone;
+inline PinMode MbedMapPull(aux::Pin::Pull pull)
+{ // 引脚模式
+    switch (pull) {
+    case aux::Pin::kNone: {
+        return PullNone;
+    }
+    case aux::Pin::kPullUp: {
+        return PullUp;
+    }
+    case aux::Pin::kPullDown: {
+        return PullDown;
+    }
+    case aux::Pin::kOpenDrain: {
+        return OpenDrain;
+    }
+    }
+    return PullNone;
 }
 
 // Like MbedMapPull, but maps to the open-drain PinMode variants.  Use
@@ -35,14 +45,23 @@ inline PinMode MbedMapPull(aux::Pin::Pull pull) { // 引脚模式
 // PullUp/PullDown/PullNone modes on an alternate-function pin, which
 // would break an open-drain bus.
 // pull：上下拉
-inline PinMode MbedMapPullOpenDrain(aux::Pin::Pull pull) { // 开漏
-  switch (pull) {
-    case aux::Pin::kNone: { return OpenDrainNoPull; }
-    case aux::Pin::kPullUp: { return OpenDrainPullUp; }
-    case aux::Pin::kPullDown: { return OpenDrainPullDown; }
-    case aux::Pin::kOpenDrain: { return OpenDrainNoPull; }
-  }
-  return OpenDrainNoPull;
+inline PinMode MbedMapPullOpenDrain(aux::Pin::Pull pull)
+{ // 开漏
+    switch (pull) {
+    case aux::Pin::kNone: {
+        return OpenDrainNoPull;
+    }
+    case aux::Pin::kPullUp: {
+        return OpenDrainPullUp;
+    }
+    case aux::Pin::kPullDown: {
+        return OpenDrainPullDown;
+    }
+    case aux::Pin::kOpenDrain: {
+        return OpenDrainNoPull;
+    }
+    }
+    return OpenDrainNoPull;
 }
 
 /// Figure out which mbed alt pin is associated with the given STM32
@@ -50,17 +69,18 @@ inline PinMode MbedMapPullOpenDrain(aux::Pin::Pull pull) { // 开漏
 // GPIO 匹配的 PWM 复用功能
 // pin：当前配置或访问的硬件引脚
 // timer：提供时基的定时器
-inline PinName FindTimerAlt(PinName pin, TIM_TypeDef* timer) {
-  const auto int_timer = reinterpret_cast<uint32_t>(timer);  // mbed 定时器标识的整数表示
+inline PinName FindTimerAlt(PinName pin, TIM_TypeDef *timer)
+{
+    const auto int_timer = reinterpret_cast<uint32_t>(timer); // mbed 定时器标识的整数表示
 
-  // 复用功能
-  for (uint32_t alt : {0, 0x100, 0x200, 0x300, 0x400}) {
-    const PinName mbed_pin = static_cast<PinName>(pin | alt);  // mbed 引脚
-    if (pinmap_find_peripheral(mbed_pin, PinMap_PWM) == int_timer) {
-      return mbed_pin;
+    // 复用功能
+    for (uint32_t alt : {0, 0x100, 0x200, 0x300, 0x400}) {
+        const PinName mbed_pin = static_cast<PinName>(pin | alt); // mbed 引脚
+        if (pinmap_find_peripheral(mbed_pin, PinMap_PWM) == int_timer) {
+            return mbed_pin;
+        }
     }
-  }
-  return NC;
+    return NC;
 }
 
-}
+} // namespace moteus

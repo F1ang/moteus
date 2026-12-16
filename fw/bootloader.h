@@ -66,8 +66,5 @@ extern "C" {
 // uart：UART 接口或其配置
 // direction_port：控制半双工链路方向引脚的 GPIO 端口
 // direction_pin：控制半双工链路收发方向的引脚
-void MultiplexBootloader(uint8_t source_id,
-                         USART_TypeDef* uart,
-                         GPIO_TypeDef* direction_port,
-                         int direction_pin) __attribute__ ((noreturn));
+void MultiplexBootloader(uint8_t source_id, USART_TypeDef *uart, GPIO_TypeDef *direction_port, int direction_pin) __attribute__((noreturn));
 }

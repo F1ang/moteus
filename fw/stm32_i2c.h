@@ -23,348 +23,334 @@
 #include "fw/millisecond_timer.h"
 #include "fw/stm32_i2c_timing.h"
 
-namespace moteus {
+namespace moteus
+{
 
-class Stm32I2c {
- public:
-  struct Options {
-    PinName sda = NC;  // SDA 引脚
-    PinName scl = NC;  // SCL 引脚
-    int frequency = 400000;  // 频率
-    I2cMode i2c_mode = I2cMode::kFast;  // i2c 模式
-    // The analog filter rejects spikes shorter than tAF(min)=50ns
-    // (STM32G474 datasheet section 5.3.27, Table 88), which would
-    // otherwise be seen as SCL or SDA edges on noisy or slowly
-    // rising buses.
-    AnalogFilter analog_filter = AnalogFilter::kOn;  // 模拟滤波
-    // When non-null, transactions that take much longer than they
-    // could on a functioning bus are abandoned and the peripheral
-    // reset.
-    MillisecondTimer* timer = nullptr;  // 提供时基的定时器
-  };
+class Stm32I2c
+{
+public:
+    struct Options {
+        PinName sda = NC; // SDA 引脚
+        PinName scl = NC; // SCL 引脚
+        int frequency = 400000; // 频率
+        I2cMode i2c_mode = I2cMode::kFast; // i2c 模式
+        // The analog filter rejects spikes shorter than tAF(min)=50ns
+        // (STM32G474 datasheet section 5.3.27, Table 88), which would
+        // otherwise be seen as SCL or SDA edges on noisy or slowly
+        // rising buses.
+        AnalogFilter analog_filter = AnalogFilter::kOn; // 模拟滤波
+        // When non-null, transactions that take much longer than they
+        // could on a functioning bus are abandoned and the peripheral
+        // reset.
+        MillisecondTimer *timer = nullptr; // 提供时基的定时器
+    };
 
-  // 初始化 Stm32I2c 实例
-  // options：初始化或执行本操作时采用的选项
-  Stm32I2c(const Options& options) : options_(options) {
-    Initialize();
-  }
-
-  // 完成初始化，准备后续操作
-  void Initialize() {
-    i2c_init(&mbed_i2c_, options_.sda, options_.scl);
-    i2c_ = mbed_i2c_.i2c.handle.Instance;
-    // The mbed libraries only generate timings for a small number of
-    // fixed scenarios.  We aren't in those, so we'll rely on a number
-    // from CubeMX.
-    i2c_->CR1 &= ~(I2C_CR1_PE);
-
-    // PE must be low for a bit, so wait.
-    // 当前遍历位置的索引
-    for (int i = 0; i < 1000; i++);
-
-    // mbed's i2c_init() leaves own-address matching enabled with
-    // address 0, which a glitchy bus can match (verified on
-    // hardware).  We are master-only: on a match the slave engine
-    // sets ADDR and per RM0440 section 41.4.8 stretches SCL low
-    // until ADDR is cleared, which no code here ever does.  An
-    // own-address match racing a pending master START can also leave
-    // the peripheral in an unpredictable state per ES0430 erratum
-    // section 2.15.3.  Disable all slave address matching.
-    i2c_->OAR1 = 0;
-    i2c_->OAR2 = 0;
-
-    // Now figure out the actual timing values.
-    TimingInput timing_input;  // 时序输入
-    timing_input.peripheral_hz = HAL_RCC_GetSysClockFreq();
-    timing_input.i2c_hz = options_.frequency;
-    timing_input.i2c_mode = options_.i2c_mode;
-    timing_input.analog_filter = options_.analog_filter;
-
-    const auto timing = CalculateI2cTiming(timing_input);  // 时序
-    if (timing.error) {
-      // These values weren't achievable.  Mark everything as an
-      // error.
-      valid_ = false;
-    } else {
-      valid_ = true;
-      i2c_->CR1 =
-          (timing.digital_noise_filter << I2C_CR1_DNF_Pos) |
-          (((timing_input.analog_filter == AnalogFilter::kOff)
-            ? 1 : 0) << I2C_CR1_ANFOFF_Pos) |
-          0;
-      i2c_->TIMINGR = timing.timingr;
+    // 初始化 Stm32I2c 实例
+    // options：初始化或执行本操作时采用的选项
+    Stm32I2c(const Options &options)
+        : options_(options)
+    {
+        Initialize();
     }
 
-    // Now re-enable and wait a bit.
-    i2c_->CR1 |= (I2C_CR1_PE);
-    // 当前遍历位置的索引
-    for (int i = 0; i < 1000; i++);
-  }
+    // 完成初始化，准备后续操作
+    void Initialize()
+    {
+        i2c_init(&mbed_i2c_, options_.sda, options_.scl);
+        i2c_ = mbed_i2c_.i2c.handle.Instance;
+        // The mbed libraries only generate timings for a small number of
+        // fixed scenarios.  We aren't in those, so we'll rely on a number
+        // from CubeMX.
+        i2c_->CR1 &= ~(I2C_CR1_PE);
 
-  // 启动读取存储器
-  // slave_address：从机地址
-  // address：被访问的目标地址
-  // data：本次传输使用的数据缓冲区
-  void StartReadMemory(uint8_t slave_address,
-                       uint8_t address,
-                       mjlib::base::string_span data) {
-    if (!valid_) { return; }
-    if (mode_ != Mode::kIdle ||
-        (i2c_->CR2 & I2C_CR2_START) != 0 ||
-        (i2c_->ISR & I2C_ISR_BUSY) != 0) {
-      mode_ = Mode::kError;
-      return;
-    }
+        // PE must be low for a bit, so wait.
+        // 当前遍历位置的索引
+        for (int i = 0; i < 1000; i++)
+            ;
 
-    slave_address_ = slave_address;
-    rx_data_ = data;
+        // mbed's i2c_init() leaves own-address matching enabled with
+        // address 0, which a glitchy bus can match (verified on
+        // hardware).  We are master-only: on a match the slave engine
+        // sets ADDR and per RM0440 section 41.4.8 stretches SCL low
+        // until ADDR is cleared, which no code here ever does.  An
+        // own-address match racing a pending master START can also leave
+        // the peripheral in an unpredictable state per ES0430 erratum
+        // section 2.15.3.  Disable all slave address matching.
+        i2c_->OAR1 = 0;
+        i2c_->OAR2 = 0;
 
-    // Address + register, then repeated start, address + data.
-    ArmTimeout(3 + data.size());
+        // Now figure out the actual timing values.
+        TimingInput timing_input; // 时序输入
+        timing_input.peripheral_hz = HAL_RCC_GetSysClockFreq();
+        timing_input.i2c_hz = options_.frequency;
+        timing_input.i2c_mode = options_.i2c_mode;
+        timing_input.analog_filter = options_.analog_filter;
 
-    i2c_->ICR |= (I2C_ICR_STOPCF | I2C_ICR_NACKCF);
-
-    i2c_->CR2 = (
-        I2C_CR2_START |
-        // I2C_CR2_RD_WRN | // we are writing the address to read from
-        // I2C_CR2_AUTOEND | // we are going to send a repeated start
-        (1 << I2C_CR2_NBYTES_Pos) |
-        ((slave_address_ << 1) << I2C_CR2_SADD_Pos) |
-        0);
-    i2c_->TXDR = address;
-
-    mode_ = Mode::kSentRegisterRead;
-  }
-
-  // 启动写入存储器
-  // slave_address：从机地址
-  // address：被访问的目标地址
-  // data：本次传输使用的数据缓冲区
-  void StartWriteMemory(uint8_t slave_address,
-                        uint8_t address,
-                        std::string_view data) {
-    if (!valid_) { return; }
-    if (mode_ != Mode::kIdle ||
-        (i2c_->CR2 & I2C_CR2_START) != 0 ||
-        (i2c_->ISR & I2C_ISR_BUSY) != 0) {
-      mode_ = Mode::kError;
-      return;
-    }
-
-    tx_data_ = data;
-
-    // Address + register + data.
-    ArmTimeout(2 + data.size());
-
-    i2c_->CR2 = (
-        I2C_CR2_START |
-        I2C_CR2_AUTOEND |
-        ((1 + data.size()) << I2C_CR2_NBYTES_Pos) |
-        ((slave_address << 1) << I2C_CR2_SADD_Pos) |
-        0);
-    i2c_->TXDR = address;
-
-    offset_ = 0;
-    mode_ = Mode::kWritingData;
-  }
-
-  enum class ReadStatus {
-    kNoStatus,
-    kComplete,
-    kError,
-  };
-
-  // 检查读取
-  ReadStatus CheckRead() {
-    if (!valid_) {
-      return ReadStatus::kError;
-    }
-
-    if (mode_ == Mode::kComplete) {
-      mode_ = Mode::kIdle;
-      return ReadStatus::kComplete;
-    }
-    if (mode_ == Mode::kError) {
-      // Re-initialize.
-      i2c_->CR1 &= ~(I2C_CR1_PE);
-
-      if ((i2c_->CR1 & I2C_CR1_PE) == 0) {
-        // The peripheral is off and ready be re-enabled.
-        mode_ = Mode::kIdle;
-        i2c_->CR1 |= I2C_CR1_PE;
-      }
-
-      return ReadStatus::kError;
-    }
-    return ReadStatus::kNoStatus;
-  }
-
-  // 在主循环中推进待处理的工作
-  void Poll() {
-    const auto isr = i2c_->ISR;  // 中断
-
-    // Check for all the non-SMBus errors.
-    if (isr & (I2C_ISR_NACKF |
-               I2C_ISR_ARLO |
-               I2C_ISR_BERR)) {
-      mode_ = Mode::kError;
-      i2c_->ICR |= (I2C_ICR_NACKCF |
-                    I2C_ICR_ARLOCF |
-                    I2C_ICR_BERRCF);
-      return;
-    }
-
-    // The peripheral state machine can wedge permanently with no
-    // error flags set, for instance if a transaction is started while
-    // the bus is held low.  The only way out is a PE toggle, which
-    // the kError path of CheckRead performs.
-    if (busy() && options_.timer &&
-        MillisecondTimer::subtract_us(
-            options_.timer->read_us(), start_us_) > timeout_us_) {
-      mode_ = Mode::kError;
-      return;
-    }
-
-    switch (mode_) {
-      case Mode::kIdle:
-      case Mode::kComplete:
-      case Mode::kError: {
-        break;
-      }
-      case Mode::kSentRegisterRead: {
-        if ((isr & I2C_ISR_TC) == 0) {
-          break;
+        const auto timing = CalculateI2cTiming(timing_input); // 时序
+        if (timing.error) {
+            // These values weren't achievable.  Mark everything as an
+            // error.
+            valid_ = false;
+        } else {
+            valid_ = true;
+            i2c_->CR1 = (timing.digital_noise_filter << I2C_CR1_DNF_Pos) |
+                        (((timing_input.analog_filter == AnalogFilter::kOff) ? 1 : 0) << I2C_CR1_ANFOFF_Pos) | 0;
+            i2c_->TIMINGR = timing.timingr;
         }
 
-        // Clear any NACKs
-        i2c_->ICR |= I2C_ICR_NACKCF;
+        // Now re-enable and wait a bit.
+        i2c_->CR1 |= (I2C_CR1_PE);
+        // 当前遍历位置的索引
+        for (int i = 0; i < 1000; i++)
+            ;
+    }
 
-        // Now we send our repeated start to retrieve the result.
-        i2c_->CR2 =
-            (I2C_CR2_START |
-             I2C_CR2_RD_WRN |  // we need to read the data
-             I2C_CR2_AUTOEND |
-             ((slave_address_ << 1) << I2C_CR2_SADD_Pos) |
-             (rx_data_.size() << I2C_CR2_NBYTES_Pos) |
-             0);
+    // 启动读取存储器
+    // slave_address：从机地址
+    // address：被访问的目标地址
+    // data：本次传输使用的数据缓冲区
+    void StartReadMemory(uint8_t slave_address, uint8_t address, mjlib::base::string_span data)
+    {
+        if (!valid_) {
+            return;
+        }
+        if (mode_ != Mode::kIdle || (i2c_->CR2 & I2C_CR2_START) != 0 || (i2c_->ISR & I2C_ISR_BUSY) != 0) {
+            mode_ = Mode::kError;
+            return;
+        }
+
+        slave_address_ = slave_address;
+        rx_data_ = data;
+
+        // Address + register, then repeated start, address + data.
+        ArmTimeout(3 + data.size());
+
+        i2c_->ICR |= (I2C_ICR_STOPCF | I2C_ICR_NACKCF);
+
+        i2c_->CR2 = (I2C_CR2_START |
+                     // I2C_CR2_RD_WRN | // we are writing the address to read from
+                     // I2C_CR2_AUTOEND | // we are going to send a repeated start
+                     (1 << I2C_CR2_NBYTES_Pos) | ((slave_address_ << 1) << I2C_CR2_SADD_Pos) | 0);
+        i2c_->TXDR = address;
+
+        mode_ = Mode::kSentRegisterRead;
+    }
+
+    // 启动写入存储器
+    // slave_address：从机地址
+    // address：被访问的目标地址
+    // data：本次传输使用的数据缓冲区
+    void StartWriteMemory(uint8_t slave_address, uint8_t address, std::string_view data)
+    {
+        if (!valid_) {
+            return;
+        }
+        if (mode_ != Mode::kIdle || (i2c_->CR2 & I2C_CR2_START) != 0 || (i2c_->ISR & I2C_ISR_BUSY) != 0) {
+            mode_ = Mode::kError;
+            return;
+        }
+
+        tx_data_ = data;
+
+        // Address + register + data.
+        ArmTimeout(2 + data.size());
+
+        i2c_->CR2 = (I2C_CR2_START | I2C_CR2_AUTOEND | ((1 + data.size()) << I2C_CR2_NBYTES_Pos) | ((slave_address << 1) << I2C_CR2_SADD_Pos) | 0);
+        i2c_->TXDR = address;
 
         offset_ = 0;
-        mode_ = Mode::kReadingData;
-
-        break;
-      }
-      case Mode::kReadingData: {
-        if ((isr & I2C_ISR_RXNE) == 0) {
-          break;
-        }
-
-        // We have data.
-        rx_data_[offset_++] = i2c_->RXDR;
-
-        if (offset_ >= rx_data_.size()) {
-          // Clear any NACKs
-          i2c_->ICR |= I2C_ICR_NACKCF;
-
-          mode_ = Mode::kWaitingForStop;
-        }
-
-        break;
-      }
-      case Mode::kWritingData: {
-        if ((isr & I2C_ISR_TXE) == 0) {
-          break;
-        }
-
-        // We can send the next byte.
-        if (offset_ >= static_cast<int32_t>(tx_data_.size())) {
-          // We are done.
-          i2c_->ICR |= I2C_ICR_NACKCF;
-
-          mode_ = Mode::kWaitingForStop;
-        } else {
-          i2c_->TXDR = tx_data_[offset_];
-          offset_++;
-        }
-        break;
-      }
-      case Mode::kWaitingForStop: {
-        // Do nothing here.
-        break;
-      }
+        mode_ = Mode::kWritingData;
     }
 
-    // So as to reduce the time to complete a transaction by one
-    // polling cycle, we check for a stop condition *after* we have
-    // updated our mode.
-    if (mode_ == Mode::kWaitingForStop &&
-        (isr & I2C_ISR_STOPF) != 0) {
+    enum class ReadStatus {
+        kNoStatus,
+        kComplete,
+        kError,
+    };
 
-      i2c_->ICR = I2C_ICR_STOPCF;
+    // 检查读取
+    ReadStatus CheckRead()
+    {
+        if (!valid_) {
+            return ReadStatus::kError;
+        }
 
-      mode_ = Mode::kComplete;
+        if (mode_ == Mode::kComplete) {
+            mode_ = Mode::kIdle;
+            return ReadStatus::kComplete;
+        }
+        if (mode_ == Mode::kError) {
+            // Re-initialize.
+            i2c_->CR1 &= ~(I2C_CR1_PE);
+
+            if ((i2c_->CR1 & I2C_CR1_PE) == 0) {
+                // The peripheral is off and ready be re-enabled.
+                mode_ = Mode::kIdle;
+                i2c_->CR1 |= I2C_CR1_PE;
+            }
+
+            return ReadStatus::kError;
+        }
+        return ReadStatus::kNoStatus;
     }
-  }
 
-  // 检查外设是否仍在处理当前事务
-  bool busy() const {
-    switch (mode_) {
-      case Mode::kIdle:
-      case Mode::kComplete:
-      case Mode::kError: {
+    // 在主循环中推进待处理的工作
+    void Poll()
+    {
+        const auto isr = i2c_->ISR; // 中断
+
+        // Check for all the non-SMBus errors.
+        if (isr & (I2C_ISR_NACKF | I2C_ISR_ARLO | I2C_ISR_BERR)) {
+            mode_ = Mode::kError;
+            i2c_->ICR |= (I2C_ICR_NACKCF | I2C_ICR_ARLOCF | I2C_ICR_BERRCF);
+            return;
+        }
+
+        // The peripheral state machine can wedge permanently with no
+        // error flags set, for instance if a transaction is started while
+        // the bus is held low.  The only way out is a PE toggle, which
+        // the kError path of CheckRead performs.
+        if (busy() && options_.timer && MillisecondTimer::subtract_us(options_.timer->read_us(), start_us_) > timeout_us_) {
+            mode_ = Mode::kError;
+            return;
+        }
+
+        switch (mode_) {
+        case Mode::kIdle:
+        case Mode::kComplete:
+        case Mode::kError: {
+            break;
+        }
+        case Mode::kSentRegisterRead: {
+            if ((isr & I2C_ISR_TC) == 0) {
+                break;
+            }
+
+            // Clear any NACKs
+            i2c_->ICR |= I2C_ICR_NACKCF;
+
+            // Now we send our repeated start to retrieve the result.
+            i2c_->CR2 = (I2C_CR2_START | I2C_CR2_RD_WRN | // we need to read the data
+                         I2C_CR2_AUTOEND | ((slave_address_ << 1) << I2C_CR2_SADD_Pos) | (rx_data_.size() << I2C_CR2_NBYTES_Pos) | 0);
+
+            offset_ = 0;
+            mode_ = Mode::kReadingData;
+
+            break;
+        }
+        case Mode::kReadingData: {
+            if ((isr & I2C_ISR_RXNE) == 0) {
+                break;
+            }
+
+            // We have data.
+            rx_data_[offset_++] = i2c_->RXDR;
+
+            if (offset_ >= rx_data_.size()) {
+                // Clear any NACKs
+                i2c_->ICR |= I2C_ICR_NACKCF;
+
+                mode_ = Mode::kWaitingForStop;
+            }
+
+            break;
+        }
+        case Mode::kWritingData: {
+            if ((isr & I2C_ISR_TXE) == 0) {
+                break;
+            }
+
+            // We can send the next byte.
+            if (offset_ >= static_cast<int32_t>(tx_data_.size())) {
+                // We are done.
+                i2c_->ICR |= I2C_ICR_NACKCF;
+
+                mode_ = Mode::kWaitingForStop;
+            } else {
+                i2c_->TXDR = tx_data_[offset_];
+                offset_++;
+            }
+            break;
+        }
+        case Mode::kWaitingForStop: {
+            // Do nothing here.
+            break;
+        }
+        }
+
+        // So as to reduce the time to complete a transaction by one
+        // polling cycle, we check for a stop condition *after* we have
+        // updated our mode.
+        if (mode_ == Mode::kWaitingForStop && (isr & I2C_ISR_STOPF) != 0) {
+
+            i2c_->ICR = I2C_ICR_STOPCF;
+
+            mode_ = Mode::kComplete;
+        }
+    }
+
+    // 检查外设是否仍在处理当前事务
+    bool busy() const
+    {
+        switch (mode_) {
+        case Mode::kIdle:
+        case Mode::kComplete:
+        case Mode::kError: {
+            return false;
+        }
+        case Mode::kSentRegisterRead:
+        case Mode::kReadingData:
+        case Mode::kWritingData:
+        case Mode::kWaitingForStop: {
+            return true;
+        }
+        }
+        MJ_ASSERT(false);
         return false;
-      }
-      case Mode::kSentRegisterRead:
-      case Mode::kReadingData:
-      case Mode::kWritingData:
-      case Mode::kWaitingForStop: {
-        return true;
-      }
     }
-    MJ_ASSERT(false);
-    return false;
-  }
 
- private:
-  // 设置当前操作的超时期限
-  // total_bytes：总字节
-  void ArmTimeout(size_t total_bytes) {
-    if (!options_.timer) { return; }
+private:
+    // 设置当前操作的超时期限
+    // total_bytes：总字节
+    void ArmTimeout(size_t total_bytes)
+    {
+        if (!options_.timer) {
+            return;
+        }
 
-    // Each byte takes 9 bit-times on the wire, plus a few more for
-    // the start/stop conditions.  Allow 10x that to account for
-    // polling granularity and slave clock stretching; a legitimate
-    // transaction can never approach this, while a wedged peripheral
-    // never completes.
-    // 仲裁阶段的位时序配置，单位为微秒
-    const uint32_t nominal_us =
-        (static_cast<uint32_t>(total_bytes) * 9 + 4) * 1000000u /
-        static_cast<uint32_t>(std::max(1, options_.frequency));
-    timeout_us_ = 1000 + 10 * nominal_us;
-    start_us_ = options_.timer->read_us();
-  }
+        // Each byte takes 9 bit-times on the wire, plus a few more for
+        // the start/stop conditions.  Allow 10x that to account for
+        // polling granularity and slave clock stretching; a legitimate
+        // transaction can never approach this, while a wedged peripheral
+        // never completes.
+        // 仲裁阶段的位时序配置，单位为微秒
+        const uint32_t nominal_us = (static_cast<uint32_t>(total_bytes) * 9 + 4) * 1000000u / static_cast<uint32_t>(std::max(1, options_.frequency));
+        timeout_us_ = 1000 + 10 * nominal_us;
+        start_us_ = options_.timer->read_us();
+    }
 
-  const Options options_;  // 保留供后续操作使用的选项
-  bool valid_ = false;  // 最近一次初始化时模型参数是否有效
-  i2c_t mbed_i2c_;  // mbed 的底层 I2C 外设对象
+    const Options options_; // 保留供后续操作使用的选项
+    bool valid_ = false; // 最近一次初始化时模型参数是否有效
+    i2c_t mbed_i2c_; // mbed 的底层 I2C 外设对象
 
-  enum class Mode {
-    kIdle,
-    kSentRegisterRead,
-    kReadingData,
-    kWritingData,
-    kWaitingForStop,
-    kComplete,
-    kError,
-  };
+    enum class Mode {
+        kIdle,
+        kSentRegisterRead,
+        kReadingData,
+        kWritingData,
+        kWaitingForStop,
+        kComplete,
+        kError,
+    };
 
-  Mode mode_ = Mode::kIdle;  // 模式
-  I2C_TypeDef* i2c_ = nullptr;  // i2c 接口或其配置
-  uint8_t slave_address_ = 0;  // 从机地址
-  mjlib::base::string_span rx_data_;  // 接收数据
-  std::string_view tx_data_;  // 发送数据
-  int32_t offset_ = 0;  // 偏移量
-  uint32_t start_us_ = 0;  // 起始，单位为微秒
-  uint32_t timeout_us_ = 0;  // 超时，单位为微秒
+    Mode mode_ = Mode::kIdle; // 模式
+    I2C_TypeDef *i2c_ = nullptr; // i2c 接口或其配置
+    uint8_t slave_address_ = 0; // 从机地址
+    mjlib::base::string_span rx_data_; // 接收数据
+    std::string_view tx_data_; // 发送数据
+    int32_t offset_ = 0; // 偏移量
+    uint32_t start_us_ = 0; // 起始，单位为微秒
+    uint32_t timeout_us_ = 0; // 超时，单位为微秒
 };
 
-}
+} // namespace moteus

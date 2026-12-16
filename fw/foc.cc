@@ -14,6 +14,7 @@
 
 #include "fw/foc.h"
 
-namespace moteus {
+namespace moteus
+{
 
 }

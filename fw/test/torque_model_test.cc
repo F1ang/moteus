@@ -20,37 +20,30 @@
 
 using namespace moteus;
 
-BOOST_AUTO_TEST_CASE(BasicTorqueModel, * boost::unit_test::tolerance(1e-3f)) {
-  TorqueModel dut(0.41f, 17.0f, 0.002f, 97.0f);
+BOOST_AUTO_TEST_CASE(BasicTorqueModel, *boost::unit_test::tolerance(1e-3f))
+{
+    TorqueModel dut(0.41f, 17.0f, 0.002f, 97.0f);
 
-  struct Case {
-    float current;
-    float torque;
-  };
+    struct Case {
+        float current;
+        float torque;
+    };
 
-  Case cases[] = {
-    { 0.0, 0.0 },
-    { 6.5, 2.665 },
-    { 12.5, 5.125 },
-    { 17.4, 7.208 },
-    { 20.0, 7.919 },
-    { 30.0, 10.627 },
-    { 50.0, 15.912 },
-  };
+    Case cases[] = {
+        {0.0, 0.0}, {6.5, 2.665}, {12.5, 5.125}, {17.4, 7.208}, {20.0, 7.919}, {30.0, 10.627}, {50.0, 15.912},
+    };
 
-  for (const auto& test : cases) {
-    BOOST_TEST_CONTEXT(fmt::format("torque={} current={}",
-                                   test.torque, test.current)) {
-      const float calculated_torque = dut.current_to_torque(test.current);
-      BOOST_TEST(calculated_torque == test.torque);
-      const float calculated_current = dut.torque_to_current(test.torque);
-      BOOST_TEST(calculated_current == test.current,
-                 boost::test_tools::tolerance(2.5e-2f));
+    for (const auto &test : cases) {
+        BOOST_TEST_CONTEXT(fmt::format("torque={} current={}", test.torque, test.current))
+        {
+            const float calculated_torque = dut.current_to_torque(test.current);
+            BOOST_TEST(calculated_torque == test.torque);
+            const float calculated_current = dut.torque_to_current(test.torque);
+            BOOST_TEST(calculated_current == test.current, boost::test_tools::tolerance(2.5e-2f));
 
-      // And negative.
-      BOOST_TEST(dut.current_to_torque(-test.current) == -test.torque);
-      BOOST_TEST(dut.torque_to_current(-test.torque) == -test.current,
-                 boost::test_tools::tolerance(2.5e-2f));
+            // And negative.
+            BOOST_TEST(dut.current_to_torque(-test.current) == -test.torque);
+            BOOST_TEST(dut.torque_to_current(-test.torque) == -test.current, boost::test_tools::tolerance(2.5e-2f));
+        }
     }
-  }
 }

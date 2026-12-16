@@ -19,20 +19,23 @@
 #include "fw/ccm.h"
 #include "fw/millisecond_timer.h"
 
-namespace moteus {
+namespace moteus
+{
 
 enum class AdcTriggerMode {
-  kSoftware,      // Software trigger (manual ADSTART)
-  kLptim1,        // Hardware trigger from LPTIM1_OUT
+    kSoftware, // Software trigger (manual ADSTART)
+    kLptim1, // Hardware trigger from LPTIM1_OUT
 };
 
 // 停止 ADC 并等待其禁用
 // adc：ADC 外设或通道
-inline void DisableAdc(ADC_TypeDef* adc) {
-  if (adc->CR & ADC_CR_ADEN) {
-    adc->CR |= ADC_CR_ADDIS;
-    while (adc->CR & ADC_CR_ADEN);
-  }
+inline void DisableAdc(ADC_TypeDef *adc)
+{
+    if (adc->CR & ADC_CR_ADEN) {
+        adc->CR |= ADC_CR_ADDIS;
+        while (adc->CR & ADC_CR_ADEN)
+            ;
+    }
 }
 
 // This function needs to be in CCM memory to achieve deterministic timings.
@@ -42,6 +45,6 @@ inline void DisableAdc(ADC_TypeDef* adc) {
 // prescaler：时钟预分频设置
 // offset：偏移量
 // trigger_mode：触发模式
-void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int offset,
+void EnableAdc(MillisecondTimer *timer, ADC_TypeDef *adc, int prescaler, int offset,
                AdcTriggerMode trigger_mode = AdcTriggerMode::kSoftware) MOTEUS_CCM_ATTRIBUTE;
-}
+} // namespace moteus

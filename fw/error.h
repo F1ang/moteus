@@ -20,77 +20,81 @@
 #include "mjlib/base/visitor.h"
 #include "mjlib/micro/error_code.h"
 
-namespace moteus {
+namespace moteus
+{
 
 enum class errc {
-  kSuccess = 0,
+    kSuccess = 0,
 
-  kDmaStreamTransferError = 1,
-  kDmaStreamFifoError = 2,
-  kUartOverrunError = 3,
-  kUartFramingError = 4,
-  kUartNoiseError = 5,
-  kUartBufferOverrunError = 6,
-  kUartParityError = 7,
+    kDmaStreamTransferError = 1,
+    kDmaStreamFifoError = 2,
+    kUartOverrunError = 3,
+    kUartFramingError = 4,
+    kUartNoiseError = 5,
+    kUartBufferOverrunError = 6,
+    kUartParityError = 7,
 
-  kCalibrationFault = 32,
-  kMotorDriverFault = 33,
-  kOverVoltage = 34,
-  kEncoderFault = 35,
-  kMotorNotConfigured = 36,
-  kPwmCycleOverrun = 37,
-  kOverTemperature = 38,
-  kStartOutsideLimit = 39,
-  kUnderVoltage = 40,
-  kConfigChanged = 41,
-  kThetaInvalid = 42,
-  kPositionInvalid = 43,
-  kDriverEnableFault = 44,
-  kStopPositionDeprecated = 45,
-  kTimingViolation = 46,
-  kBemfFeedforwardNoAccelLimit = 47,
-  kInvalidLimits = 48,
-  kPositionControlError = 49,
-  kVelocityControlError = 50,
-  kFetJunctionOverTemperature = 51,
-  kMotorOverTemperature = 52,
+    kCalibrationFault = 32,
+    kMotorDriverFault = 33,
+    kOverVoltage = 34,
+    kEncoderFault = 35,
+    kMotorNotConfigured = 36,
+    kPwmCycleOverrun = 37,
+    kOverTemperature = 38,
+    kStartOutsideLimit = 39,
+    kUnderVoltage = 40,
+    kConfigChanged = 41,
+    kThetaInvalid = 42,
+    kPositionInvalid = 43,
+    kDriverEnableFault = 44,
+    kStopPositionDeprecated = 45,
+    kTimingViolation = 46,
+    kBemfFeedforwardNoAccelLimit = 47,
+    kInvalidLimits = 48,
+    kPositionControlError = 49,
+    kVelocityControlError = 50,
+    kFetJunctionOverTemperature = 51,
+    kMotorOverTemperature = 52,
 
-  // The following are not hard faults, but instead codes that are
-  // presented while in a control mode if some factor is limiting the
-  // total output.
-  kLimitMaxVelocity = 96,       // servo.max_velocity
-  kLimitMaxPower = 97,          // servo.max_power_W
-  kLimitMaxVoltage = 98,
-  kLimitMaxCurrent = 99,        // servo.max_current_A
-  kLimitFetTemperature = 100,   // servo.fault_temperature
-  kLimitMotorTemperature = 101, // servo.motor_fault_temperature
-  kLimitMaxTorque = 102,
-  kLimitPositionBounds = 103,   // servopos.position_min / servopos.position_max
-  kLimitFluxBraking = 104,      // flux braking is active
-  kLimitFieldWeakening = 105,   // field weakening is active
-  kLimitFetJunctionTemperature = 106, // servo.fet_junction_fault_temperature
+    // The following are not hard faults, but instead codes that are
+    // presented while in a control mode if some factor is limiting the
+    // total output.
+    kLimitMaxVelocity = 96, // servo.max_velocity
+    kLimitMaxPower = 97, // servo.max_power_W
+    kLimitMaxVoltage = 98,
+    kLimitMaxCurrent = 99, // servo.max_current_A
+    kLimitFetTemperature = 100, // servo.fault_temperature
+    kLimitMotorTemperature = 101, // servo.motor_fault_temperature
+    kLimitMaxTorque = 102,
+    kLimitPositionBounds = 103, // servopos.position_min / servopos.position_max
+    kLimitFluxBraking = 104, // flux braking is active
+    kLimitFieldWeakening = 105, // field weakening is active
+    kLimitFetJunctionTemperature = 106, // servo.fet_junction_fault_temperature
 };
 
 // 生成误差代码
 mjlib::micro::error_code make_error_code(errc);
-}
+} // namespace moteus
 
-namespace mjlib {
-namespace base {
-template <>
-struct IsEnum<moteus::errc> {
-  static constexpr bool value = true;  // 标记该类型满足当前编译期特征
+namespace mjlib
+{
+namespace base
+{
+template <> struct IsEnum<moteus::errc> {
+    static constexpr bool value = true; // 标记该类型满足当前编译期特征
 
-  // 返回映射
-  static constexpr std::array<std::pair<moteus::errc, const char*>, 0> map() {
-    return {{}};
-  }
+    // 返回映射
+    static constexpr std::array<std::pair<moteus::errc, const char *>, 0> map()
+    {
+        return {{}};
+    }
 };
-}
-namespace micro {
+} // namespace base
+namespace micro
+{
 
-template <>
-struct is_error_code_enum<moteus::errc> : std::true_type {};
+template <> struct is_error_code_enum<moteus::errc> : std::true_type {
+};
 
-}
-}
+} // namespace micro
+} // namespace mjlib

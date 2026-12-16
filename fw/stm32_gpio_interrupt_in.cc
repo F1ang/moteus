@@ -14,9 +14,10 @@
 
 #include "fw/stm32_gpio_interrupt_in.h"
 
-namespace moteus {
+namespace moteus
+{
 
 // 条目
 Stm32GpioInterruptIn::Callback Stm32GpioInterruptIn::entries_[Stm32GpioInterruptIn::kMaxCallbacks] = {};
 
-}
+} // namespace moteus

@@ -14,7 +14,8 @@
 
 #include "fw/stm32g4_adc.h"
 
-namespace moteus {
+namespace moteus
+{
 
 // 完成 ADC 的使能流程
 // timer：提供时基的定时器
@@ -22,140 +23,129 @@ namespace moteus {
 // prescaler：时钟预分频设置
 // offset：偏移量
 // trigger_mode：触发模式
-void EnableAdc(MillisecondTimer* timer, ADC_TypeDef* adc, int prescaler, int offset,
-               AdcTriggerMode trigger_mode) {
-  // 20.4.6: ADC Deep power-down mode startup procedure
-  adc->CR &= ~ADC_CR_DEEPPWD;
-  adc->CR |= ADC_CR_ADVREGEN;
+void EnableAdc(MillisecondTimer *timer, ADC_TypeDef *adc, int prescaler, int offset, AdcTriggerMode trigger_mode)
+{
+    // 20.4.6: ADC Deep power-down mode startup procedure
+    adc->CR &= ~ADC_CR_DEEPPWD;
+    adc->CR |= ADC_CR_ADVREGEN;
 
-  // tADCREG_S = 20us per STM32G474xB datasheet
-  timer->wait_us(20);
+    // tADCREG_S = 20us per STM32G474xB datasheet
+    timer->wait_us(20);
 
-  adc->CR |= ADC_CR_ADCAL;
-  while (adc->CR & ADC_CR_ADCAL);
-  timer->wait_us(1);
+    adc->CR |= ADC_CR_ADCAL;
+    while (adc->CR & ADC_CR_ADCAL)
+        ;
+    timer->wait_us(1);
 
-  // 20.4.9: Software procedure to enable the ADC
-  adc->ISR |= ADC_ISR_ADRDY;
+    // 20.4.9: Software procedure to enable the ADC
+    adc->ISR |= ADC_ISR_ADRDY;
 
+    // Note: The STM32G4 has many ADCs, ADC1/2 share a prescaler as do
+    // 3/4.  When the 3/4 post-prescaler clocks are aligned at some
+    // phases, the ADC1/2 results can be corrupted (assuming ADC3/4 have
+    // their sampling started immediately after 1/2).  To make this more
+    // repeatable, we ensure that the ADC is enabled at a known phase
+    // with respect to the global cycle counter as measured by the DWT.
 
+    // To do this, we use the DWT's cycle counter to delay until it hits
+    // a value that modulo the prescaler equals zero exactly.  We first
+    // calculate this, then jump through a bunch of hoops to reliably
+    // get the STM32G4 to have a cycle accurate time.
+    const uint32_t initial_cyccnt = DWT->CYCCNT; // 初始 cyccnt
+    // 目标 cyccnt
+    const uint32_t desired_cyccnt = static_cast<uint32_t>(initial_cyccnt / prescaler) * prescaler + prescaler * 64 + offset;
 
-  // Note: The STM32G4 has many ADCs, ADC1/2 share a prescaler as do
-  // 3/4.  When the 3/4 post-prescaler clocks are aligned at some
-  // phases, the ADC1/2 results can be corrupted (assuming ADC3/4 have
-  // their sampling started immediately after 1/2).  To make this more
-  // repeatable, we ensure that the ADC is enabled at a known phase
-  // with respect to the global cycle counter as measured by the DWT.
+    // Clear the instruction and data cache, to help get the same
+    // results every time.
+    FLASH->ACR &= ~(FLASH_ACR_ICEN | FLASH_ACR_DCEN);
+    FLASH->ACR |= FLASH_ACR_ICRST | FLASH_ACR_DCRST;
+    FLASH->ACR &= ~(FLASH_ACR_ICRST | FLASH_ACR_DCRST);
+    FLASH->ACR |= (FLASH_ACR_ICEN | FLASH_ACR_DCEN);
 
-  // To do this, we use the DWT's cycle counter to delay until it hits
-  // a value that modulo the prescaler equals zero exactly.  We first
-  // calculate this, then jump through a bunch of hoops to reliably
-  // get the STM32G4 to have a cycle accurate time.
-  const uint32_t initial_cyccnt = DWT->CYCCNT;  // 初始 cyccnt
-  // 目标 cyccnt
-  const uint32_t desired_cyccnt =
-      static_cast<uint32_t>(initial_cyccnt / prescaler) * prescaler +
-      prescaler * 64 + offset;
+    uint8_t buf[16]; // 缓冲区
+    uint32_t tmp; // 临时值
+    uint32_t loop_count; // 循环计数
+    uint32_t remainder; // 余数
+    asm volatile(
+        // Align ourselves to improve robustness.
+        ".balign 4;"
 
-  // Clear the instruction and data cache, to help get the same
-  // results every time.
-  FLASH->ACR &= ~(FLASH_ACR_ICEN | FLASH_ACR_DCEN);
-  FLASH->ACR |= FLASH_ACR_ICRST | FLASH_ACR_DCRST;
-  FLASH->ACR &= ~(FLASH_ACR_ICRST | FLASH_ACR_DCRST);
-  FLASH->ACR |= (FLASH_ACR_ICEN | FLASH_ACR_DCEN);
+        // Capture the current CYCCNT, subtract it from our desired and
+        // a hand-tuned extra amount.
+        "ldr %[tmp], [%[cyccnt], #0];"
+        "sub %[tmp], %[desired], %[tmp];"
+        "sub %[tmp], %[tmp], #16;"
 
-  uint8_t buf[16];  // 缓冲区
-  uint32_t tmp;  // 临时值
-  uint32_t loop_count;  // 循环计数
-  uint32_t remainder;  // 余数
-  asm volatile (
-      // Align ourselves to improve robustness.
-      ".balign 4;"
+        // Our ultimate delay loop takes 4 cycles per iteration.
+        "asr %[loop_count], %[tmp], #2;"
 
-      // Capture the current CYCCNT, subtract it from our desired and
-      // a hand-tuned extra amount.
-      "ldr %[tmp], [%[cyccnt], #0];"
-      "sub %[tmp], %[desired], %[tmp];"
-      "sub %[tmp], %[tmp], #16;"
+        // Which means we may have up to 3 extra NOPs to insert.  This
+        // part of the code requires the function to be placed in CCM
+        // memory, otherwise the FLASH ART destroys our ability to add
+        // single cycle delays.
+        "and %[remainder], %[tmp], #3;"
 
-      // Our ultimate delay loop takes 4 cycles per iteration.
-      "asr %[loop_count], %[tmp], #2;"
+        "cmp %[remainder], #0;"
+        "ble 10f;"
+        "mov %[tmp], #0;"
+        "mov %[tmp], #0;"
+        "10:;"
 
-      // Which means we may have up to 3 extra NOPs to insert.  This
-      // part of the code requires the function to be placed in CCM
-      // memory, otherwise the FLASH ART destroys our ability to add
-      // single cycle delays.
-      "and %[remainder], %[tmp], #3;"
+        "cmp %[remainder], #1;"
+        "ble 11f;"
+        "mov %[tmp], #0;"
+        "mov %[tmp], #0;"
+        "11:;"
 
-      "cmp %[remainder], #0;"
-      "ble 10f;"
-      "mov %[tmp], #0;"
-      "mov %[tmp], #0;"
-      "10:;"
+        "cmp %[remainder], #2;"
+        "ble 12f;"
+        "mov %[tmp], #0;"
+        "mov %[tmp], #0;"
+        "12:;"
 
-      "cmp %[remainder], #1;"
-      "ble 11f;"
-      "mov %[tmp], #0;"
-      "mov %[tmp], #0;"
-      "11:;"
+        // Make sure we are at the beginning of any pre-fetch lines.
+        ".balign 4;"
 
-      "cmp %[remainder], #2;"
-      "ble 12f;"
-      "mov %[tmp], #0;"
-      "mov %[tmp], #0;"
-      "12:;"
+        // Our main loop, which takes 4 cycles.
+        "1:;"
+        "subs %[loop_count], %[loop_count], #1;"
+        "nop;"
+        "bne 1b;"
 
-      // Make sure we are at the beginning of any pre-fetch lines.
-      ".balign 4;"
+        "nop;"
 
-      // Our main loop, which takes 4 cycles.
-      "1:;"
-      "subs %[loop_count], %[loop_count], #1;"
-      "nop;"
-      "bne 1b;"
+        // To verify this result, use a debugger and set a breakpoint at
+        // the next instruction after this inline block.  At that point,
+        // compare MyDWT->CYCCNT to desired_cycnt.  Note that you cannot
+        // single step or use any breakpoints at any intermediate point,
+        // or the results will not be meaningful.
+        : [tmp] "=&r"(tmp), [loop_count] "=&r"(loop_count), [remainder] "=&r"(remainder)
+        : [cyccnt] "r"(&DWT->CYCCNT), [desired] "r"(desired_cyccnt), [buf] "r"(buf)
+        :);
 
-      "nop;"
+    adc->CR |= ADC_CR_ADEN;
 
-      // To verify this result, use a debugger and set a breakpoint at
-      // the next instruction after this inline block.  At that point,
-      // compare MyDWT->CYCCNT to desired_cycnt.  Note that you cannot
-      // single step or use any breakpoints at any intermediate point,
-      // or the results will not be meaningful.
-      : [tmp]"=&r"(tmp),
-        [loop_count]"=&r"(loop_count),
-        [remainder]"=&r"(remainder)
-      : [cyccnt]"r"(&DWT->CYCCNT),
-        [desired]"r"(desired_cyccnt),
-        [buf]"r"(buf)
-      :
-  );
+    // This is just to force the above line to not be re-ordered.
+    asm volatile("nop;");
 
-  adc->CR |= ADC_CR_ADEN;
+    while (!(adc->ISR & ADC_ISR_ADRDY))
+        ;
+    adc->ISR |= ADC_ISR_ADRDY;
 
-  // This is just to force the above line to not be re-ordered.
-  asm volatile (
-      "nop;"
-  );
+    // Configure ADC trigger mode
+    if (trigger_mode == AdcTriggerMode::kLptim1) {
+        // Configure ADC for external trigger from LPTIM1_OUT.
+        // Per STM32G4 errata ES0430 section 2.7.11, all ADCs must be triggered
+        // simultaneously. LPTIM1_OUT provides this synchronization.
+        // EXTSEL = 0x1D (LPTIM_OUT), EXTEN = 0x1 (rising edge)
+        adc->CFGR = (adc->CFGR & ~(ADC_CFGR_CONT | ADC_CFGR_EXTSEL | ADC_CFGR_EXTEN)) | (0x1D << ADC_CFGR_EXTSEL_Pos) | (0x01 << ADC_CFGR_EXTEN_Pos);
 
-  while (! (adc->ISR & ADC_ISR_ADRDY));
-  adc->ISR |= ADC_ISR_ADRDY;
-
-  // Configure ADC trigger mode
-  if (trigger_mode == AdcTriggerMode::kLptim1) {
-    // Configure ADC for external trigger from LPTIM1_OUT.
-    // Per STM32G4 errata ES0430 section 2.7.11, all ADCs must be triggered
-    // simultaneously. LPTIM1_OUT provides this synchronization.
-    // EXTSEL = 0x1D (LPTIM_OUT), EXTEN = 0x1 (rising edge)
-    adc->CFGR = (adc->CFGR & ~(ADC_CFGR_CONT | ADC_CFGR_EXTSEL | ADC_CFGR_EXTEN)) |
-                (0x1D << ADC_CFGR_EXTSEL_Pos) |
-                (0x01 << ADC_CFGR_EXTEN_Pos);
-
-    // For external trigger mode, ADC needs to be started to respond to triggers
-    adc->CR |= ADC_CR_ADSTART;
-  } else {
-    // Software trigger mode - clear external trigger and continuous mode
-    adc->CFGR &= ~(ADC_CFGR_CONT | ADC_CFGR_EXTEN);
-  }
+        // For external trigger mode, ADC needs to be started to respond to triggers
+        adc->CR |= ADC_CR_ADSTART;
+    } else {
+        // Software trigger mode - clear external trigger and continuous mode
+        adc->CFGR &= ~(ADC_CFGR_CONT | ADC_CFGR_EXTEN);
+    }
 }
 
 #if 0
@@ -227,4 +217,4 @@ void CycleAccurateDelay(int counts) {
   );
 }
 #endif
-}
+} // namespace moteus

@@ -19,7 +19,8 @@
 
 #include "mjlib/base/visitor.h"
 
-namespace moteus {
+namespace moteus
+{
 
 // Git 仓库
 //    │
@@ -51,23 +52,24 @@ namespace moteus {
 // 固件版本查询 / 通信传输 / 调试
 
 struct GitInfo {
-  GitInfo(); // 保存 Git 版本信息
+    GitInfo(); // 保存 Git 版本信息
 
-  std::array<uint8_t, 20> hash = {{}}; // 固定长度数组，保存 Git Commit Hash
-  bool dirty = false; // 表示 Git 工作区是否存在未提交的修改
-  uint64_t timestamp = 0; // 保存时间戳
+    std::array<uint8_t, 20> hash = {{}}; // 固定长度数组，保存 Git Commit Hash
+    bool dirty = false; // 表示 Git 工作区是否存在未提交的修改
+    uint64_t timestamp = 0; // 保存时间戳
 
-  template <typename Archive>
-  // a：逐项访问字段的归档器
-  void Serialize(Archive* a) { // 将版本信息序列化，便于存储或通信
-    a->Visit(MJ_NVP(hash));
-    a->Visit(MJ_NVP(dirty));
-    a->Visit(MJ_NVP(timestamp));
-  }
+    template <typename Archive>
+    // a：逐项访问字段的归档器
+    void Serialize(Archive *a)
+    { // 将版本信息序列化，便于存储或通信
+        a->Visit(MJ_NVP(hash));
+        a->Visit(MJ_NVP(dirty));
+        a->Visit(MJ_NVP(timestamp));
+    }
 };
 
-extern char kGitHash[41];  // 构建所对应的 Git 提交哈希
-extern char kGitDirty[10];  // 构建时记录的工作树修改状态
-extern uint64_t kGitTimestamp;   // 构建系统提供的时间戳
+extern char kGitHash[41]; // 构建所对应的 Git 提交哈希
+extern char kGitDirty[10]; // 构建时记录的工作树修改状态
+extern uint64_t kGitTimestamp; // 构建系统提供的时间戳
 
-}
+} // namespace moteus
