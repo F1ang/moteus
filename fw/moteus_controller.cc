@@ -584,6 +584,7 @@ aux::AuxHardwareConfig GetAux2HardwareConfig()
 }
 } // namespace
 
+// MoteusController::Impl 就是对头文件中 class Impl; 的完整定义
 class MoteusController::Impl : public multiplex::MicroServer::Server
 {
 public:
@@ -1451,7 +1452,7 @@ MoteusController::MoteusController(micro::Pool *pool, micro::PersistentConfig *p
 // 结束 MoteusController 实例的生命周期
 MoteusController::~MoteusController() {}
 
-// 对外的控制接口
+// 对外的控制接口(实质调用bldc_.Start())
 void MoteusController::Start()
 {
     impl_->Start();

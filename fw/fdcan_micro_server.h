@@ -22,7 +22,6 @@ namespace moteus
 {
 
 /* ------------ AsyncRead()、AsyncWrite()，不必关心底层究竟使用 CAN 还是 CAN FD ----------- */
-
 class FDCanMicroServer : public mjlib::multiplex::MicroDatagramServer
 {
 public:

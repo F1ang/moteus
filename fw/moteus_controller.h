@@ -61,7 +61,7 @@ public:
     mjlib::multiplex::MicroServer::Server *multiplex_server();
 
 private:
-    class Impl;
-    mjlib::micro::PoolPtr<Impl> impl_; // 具体对内实现
+    class Impl; // 类的前向声明
+    mjlib::micro::PoolPtr<Impl> impl_; // 持有内部实现对象
 };
 } // namespace moteus
