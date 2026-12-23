@@ -16,11 +16,14 @@
 
 #include "mjlib/io/timer_selector.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
-inline boost::posix_time::ptime Now(boost::asio::execution_context& context) {
-  return boost::asio::use_service<TimerSelector>(context).now();
+inline boost::posix_time::ptime Now(boost::asio::execution_context &context)
+{
+    return boost::asio::use_service<TimerSelector>(context).now();
 }
 
 }

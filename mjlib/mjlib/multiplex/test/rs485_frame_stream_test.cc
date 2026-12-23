@@ -25,189 +25,184 @@ namespace io = mjlib::io;
 using mjlib::multiplex::Frame;
 using mjlib::multiplex::Rs485FrameStream;
 
-namespace {
+namespace
+{
 struct Fixture {
-  void Poll() {
-    context.poll();
-    context.restart();
-  }
+    void Poll()
+    {
+        context.poll();
+        context.restart();
+    }
 
-  boost::asio::io_context context;
-  io::StreamPipeFactory pipe_factory{context.get_executor()};
-  io::SharedStream client_side{pipe_factory.GetStream("", 1)};
-  Rs485FrameStream dut{context.get_executor(), {}, client_side.get()};
+    boost::asio::io_context context;
+    io::StreamPipeFactory pipe_factory{context.get_executor()};
+    io::SharedStream client_side{pipe_factory.GetStream("", 1)};
+    Rs485FrameStream dut{context.get_executor(), {}, client_side.get()};
 
-  io::SharedStream server_side{pipe_factory.GetStream("", 0)};
-  io::test::Reader server_reader{server_side.get()};
+    io::SharedStream server_side{pipe_factory.GetStream("", 0)};
+    io::test::Reader server_reader{server_side.get()};
 };
 }
 
-BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamWriteTest, Fixture) {
-  Frame to_send;
-  to_send.source_id = 1;
-  to_send.dest_id = 2;
-  to_send.request_reply = false;
+BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamWriteTest, Fixture)
+{
+    Frame to_send;
+    to_send.source_id = 1;
+    to_send.dest_id = 2;
+    to_send.request_reply = false;
 
-  int write_done = 0;
-  dut.AsyncWrite(&to_send, [&](const mjlib::base::error_code& ec) {
-      mjlib::base::FailIf(ec);
-      write_done++;
+    int write_done = 0;
+    dut.AsyncWrite(&to_send, [&](const mjlib::base::error_code &ec) {
+        mjlib::base::FailIf(ec);
+        write_done++;
     });
 
-  BOOST_TEST(write_done == 0);
-  BOOST_TEST(server_reader.data().empty());
+    BOOST_TEST(write_done == 0);
+    BOOST_TEST(server_reader.data().empty());
 
-  Poll();
+    Poll();
 
-  BOOST_TEST(write_done == 1);
-  BOOST_TEST(server_reader.data() ==
-             std::string("\x54\xab\x01\x02\x00\x03\x28", 7));
+    BOOST_TEST(write_done == 1);
+    BOOST_TEST(server_reader.data() == std::string("\x54\xab\x01\x02\x00\x03\x28", 7));
 }
 
-BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamWriteMultipleTest, Fixture) {
-  Frame to_send1;
-  Frame to_send2;
-  to_send1.source_id = 1;
-  to_send1.dest_id = 2;
-  to_send1.request_reply = false;
+BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamWriteMultipleTest, Fixture)
+{
+    Frame to_send1;
+    Frame to_send2;
+    to_send1.source_id = 1;
+    to_send1.dest_id = 2;
+    to_send1.request_reply = false;
 
-  to_send2.source_id = 4;
-  to_send2.dest_id = 5;
-  to_send2.request_reply = false;
+    to_send2.source_id = 4;
+    to_send2.dest_id = 5;
+    to_send2.request_reply = false;
 
-  const std::vector<const Frame*> frames = {&to_send1, &to_send2};
+    const std::vector<const Frame *> frames = {&to_send1, &to_send2};
 
-  int write_done = 0;
-  dut.AsyncWriteMultiple(frames, [&](const mjlib::base::error_code& ec) {
-      mjlib::base::FailIf(ec);
-      write_done++;
+    int write_done = 0;
+    dut.AsyncWriteMultiple(frames, [&](const mjlib::base::error_code &ec) {
+        mjlib::base::FailIf(ec);
+        write_done++;
     });
 
-  BOOST_TEST(write_done == 0);
-  Poll();
+    BOOST_TEST(write_done == 0);
+    Poll();
 
-  BOOST_TEST(write_done == 1);
-  const auto actual = server_reader.data();
-  const auto expected =
-      std::string(
-          "\x54\xab\x01\x02\x00\x03\x28\x54\xab\x04\x05\x00\x64\x5a", 14);
-  BOOST_TEST(actual == expected);
+    BOOST_TEST(write_done == 1);
+    const auto actual = server_reader.data();
+    const auto expected = std::string("\x54\xab\x01\x02\x00\x03\x28\x54\xab\x04\x05\x00\x64\x5a", 14);
+    BOOST_TEST(actual == expected);
 }
 
-BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamReadTest, Fixture) {
-  Frame to_receive;
-  int read_done = 0;
+BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamReadTest, Fixture)
+{
+    Frame to_receive;
+    int read_done = 0;
 
-  dut.AsyncRead(&to_receive, {}, [&](auto&& ec) {
-      mjlib::base::FailIf(ec);
-      read_done++;
+    dut.AsyncRead(&to_receive, {}, [&](auto &&ec) {
+        mjlib::base::FailIf(ec);
+        read_done++;
     });
 
-  BOOST_TEST(read_done == 0);
-  Poll();
-  BOOST_TEST(read_done == 0);
+    BOOST_TEST(read_done == 0);
+    Poll();
+    BOOST_TEST(read_done == 0);
 
-  int write_done = 0;
-  // Now write a frame into the server side.
-  boost::asio::async_write(
-      *server_side,
-      boost::asio::buffer("\x54\xab\x04\x05\x01\x20\xec\x88", 8),
-      [&](auto&& ec, size_t size) {
+    int write_done = 0;
+    // Now write a frame into the server side.
+    boost::asio::async_write(*server_side, boost::asio::buffer("\x54\xab\x04\x05\x01\x20\xec\x88", 8), [&](auto &&ec, size_t size) {
         mjlib::base::FailIf(ec);
         write_done++;
         BOOST_TEST(size == 8);
-      });
-
-  BOOST_TEST(write_done == 0);
-
-  Poll();
-  BOOST_TEST(read_done == 1);
-  BOOST_TEST(write_done == 1);
-
-  BOOST_TEST(to_receive.source_id == 4);
-  BOOST_TEST(to_receive.dest_id == 5);
-  BOOST_TEST(to_receive.payload == " ");
-}
-
-BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamReadCancelTest, Fixture) {
-  Frame to_receive;
-  int read_done = 0;
-
-  dut.AsyncRead(&to_receive, {}, [&](auto&& ec) {
-      BOOST_TEST(ec == boost::asio::error::operation_aborted);
-      read_done++;
     });
 
-  BOOST_TEST(read_done == 0);
-  Poll();
-  BOOST_TEST(read_done == 0);
+    BOOST_TEST(write_done == 0);
 
-  // Cancel this.
-  dut.cancel();
-  Poll();
+    Poll();
+    BOOST_TEST(read_done == 1);
+    BOOST_TEST(write_done == 1);
 
-  BOOST_TEST(read_done == 1);
+    BOOST_TEST(to_receive.source_id == 4);
+    BOOST_TEST(to_receive.dest_id == 5);
+    BOOST_TEST(to_receive.payload == " ");
+}
 
-  int write_done = 0;
-  auto write = [&]() {
-    // Now write a frame into the server side.
-    boost::asio::async_write(
-        *server_side,
-        boost::asio::buffer("\x54\xab\x04\x05\x01\x20\xec\x88", 8),
-        [&](auto&& ec, size_t size) {
-          mjlib::base::FailIf(ec);
-          write_done++;
-          BOOST_TEST(size == 8);
+BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamReadCancelTest, Fixture)
+{
+    Frame to_receive;
+    int read_done = 0;
+
+    dut.AsyncRead(&to_receive, {}, [&](auto &&ec) {
+        BOOST_TEST(ec == boost::asio::error::operation_aborted);
+        read_done++;
+    });
+
+    BOOST_TEST(read_done == 0);
+    Poll();
+    BOOST_TEST(read_done == 0);
+
+    // Cancel this.
+    dut.cancel();
+    Poll();
+
+    BOOST_TEST(read_done == 1);
+
+    int write_done = 0;
+    auto write = [&]() {
+        // Now write a frame into the server side.
+        boost::asio::async_write(*server_side, boost::asio::buffer("\x54\xab\x04\x05\x01\x20\xec\x88", 8), [&](auto &&ec, size_t size) {
+            mjlib::base::FailIf(ec);
+            write_done++;
+            BOOST_TEST(size == 8);
         });
-  };
+    };
 
-  // Writing should not result in any more reads.
-  write();
-  Poll();
-  BOOST_TEST(write_done == 1);
-  BOOST_TEST(read_done == 1);
+    // Writing should not result in any more reads.
+    write();
+    Poll();
+    BOOST_TEST(write_done == 1);
+    BOOST_TEST(read_done == 1);
 
-  // But we can read another time and get something new.
-  int read_done2 = 0;
-  dut.AsyncRead(&to_receive, {}, [&](auto&& ec) {
-      mjlib::base::FailIf(ec);
-      read_done2++;
+    // But we can read another time and get something new.
+    int read_done2 = 0;
+    dut.AsyncRead(&to_receive, {}, [&](auto &&ec) {
+        mjlib::base::FailIf(ec);
+        read_done2++;
     });
 
-  Poll();
-  write();
-  Poll();
+    Poll();
+    write();
+    Poll();
 
-  BOOST_TEST(read_done2 == 1);
+    BOOST_TEST(read_done2 == 1);
 }
 
-BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamReadOversizeVaruintTest, Fixture) {
-  // ReadVaruint maps a 5-byte all-continuation varuint to UINT32_MAX.
-  // Without the cap, the parser would attempt a 4 GB resize from this
-  // 14-byte malformed frame.
-  Frame to_receive;
-  int read_done = 0;
-  dut.AsyncRead(&to_receive, {}, [&](auto&& ec) {
-      mjlib::base::FailIf(ec);
-      read_done++;
-    });
-  Poll();
-
-  int write_done = 0;
-  boost::asio::async_write(
-      *server_side,
-      boost::asio::buffer(
-          "\x54\xab\x00\x00\xff\xff\xff\xff\xff\x00\x00\x00\x00\x00", 14),
-      [&](auto&& ec, size_t size) {
+BOOST_FIXTURE_TEST_CASE(Rs485FrameStreamReadOversizeVaruintTest, Fixture)
+{
+    // ReadVaruint maps a 5-byte all-continuation varuint to UINT32_MAX.
+    // Without the cap, the parser would attempt a 4 GB resize from this
+    // 14-byte malformed frame.
+    Frame to_receive;
+    int read_done = 0;
+    dut.AsyncRead(&to_receive, {}, [&](auto &&ec) {
         mjlib::base::FailIf(ec);
-        write_done++;
-        BOOST_TEST(size == 14);
-      });
+        read_done++;
+    });
+    Poll();
 
-  Poll();
-  // The write must complete and we must NOT crash with bad_alloc or
-  // attempt to allocate 4 GB.  The malformed varuint causes resync
-  // rather than a successful read.
-  BOOST_TEST(write_done == 1);
-  BOOST_TEST(read_done == 0);
+    int write_done = 0;
+    boost::asio::async_write(*server_side, boost::asio::buffer("\x54\xab\x00\x00\xff\xff\xff\xff\xff\x00\x00\x00\x00\x00", 14),
+                             [&](auto &&ec, size_t size) {
+                                 mjlib::base::FailIf(ec);
+                                 write_done++;
+                                 BOOST_TEST(size == 14);
+                             });
+
+    Poll();
+    // The write must complete and we must NOT crash with bad_alloc or
+    // attempt to allocate 4 GB.  The malformed varuint causes resync
+    // rather than a successful read.
+    BOOST_TEST(write_done == 1);
+    BOOST_TEST(read_done == 0);
 }

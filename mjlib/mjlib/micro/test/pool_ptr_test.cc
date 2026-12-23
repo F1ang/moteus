@@ -18,27 +18,31 @@
 
 using namespace mjlib::micro;
 
-namespace {
+namespace
+{
 struct HasConstructor {
-  HasConstructor(int item1, int item2)
-      : a(item1 + item2),
-        b(item1 - item2) {}
+    HasConstructor(int item1, int item2)
+        : a(item1 + item2)
+        , b(item1 - item2)
+    {
+    }
 
-  int a = 0;
-  int b = 1;
+    int a = 0;
+    int b = 1;
 };
 }
 
-BOOST_AUTO_TEST_CASE(BasicPoolPtr) {
-  SizedPool<> pool;
+BOOST_AUTO_TEST_CASE(BasicPoolPtr)
+{
+    SizedPool<> pool;
 
-  PoolPtr<int> int_ptr(&pool);
+    PoolPtr<int> int_ptr(&pool);
 
-  BOOST_TEST(*int_ptr == 0);
-  *int_ptr = 100;
-  BOOST_TEST(*int_ptr == 100);
+    BOOST_TEST(*int_ptr == 0);
+    *int_ptr = 100;
+    BOOST_TEST(*int_ptr == 100);
 
-  PoolPtr<HasConstructor> hc_ptr(&pool, 10, 20);
-  BOOST_TEST(hc_ptr->a == 30);
-  BOOST_TEST(hc_ptr->b == -10);
+    PoolPtr<HasConstructor> hc_ptr(&pool, 10, 20);
+    BOOST_TEST(hc_ptr->a == 30);
+    BOOST_TEST(hc_ptr->b == -10);
 }

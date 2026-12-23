@@ -15,14 +15,17 @@
 #include <cstdio>
 #include <cstdlib>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-void __attribute__((weak)) assertion_failed(const char* expression, const char* filename, int line) {
-  ::fprintf(stderr, "\n");
-  ::fprintf(stderr, "Assertion Failed: %s:%d %s\n", filename, line, expression);
-  ::fflush(stderr);
-  ::abort();
+void __attribute__((weak)) assertion_failed(const char *expression, const char *filename, int line)
+{
+    ::fprintf(stderr, "\n");
+    ::fprintf(stderr, "Assertion Failed: %s:%d %s\n", filename, line, expression);
+    ::fflush(stderr);
+    ::abort();
 }
 
 }

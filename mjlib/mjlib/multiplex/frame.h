@@ -19,27 +19,28 @@
 
 #include "mjlib/base/stream.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
 struct Frame {
-  Frame() {}
-  Frame(uint8_t source_id_in,
-        bool request_reply_in,
-        uint8_t dest_id_in,
-        const std::string& payload_in)
-      : source_id(source_id_in),
-        request_reply(request_reply_in),
-        dest_id(dest_id_in),
-        payload(payload_in) {}
+    Frame() {}
+    Frame(uint8_t source_id_in, bool request_reply_in, uint8_t dest_id_in, const std::string &payload_in)
+        : source_id(source_id_in)
+        , request_reply(request_reply_in)
+        , dest_id(dest_id_in)
+        , payload(payload_in)
+    {
+    }
 
-  void encode(base::WriteStream*) const;
-  std::string encode() const;
+    void encode(base::WriteStream *) const;
+    std::string encode() const;
 
-  uint8_t source_id = 0;
-  bool request_reply = false;
-  uint8_t dest_id = 0;
-  std::string payload;
+    uint8_t source_id = 0;
+    bool request_reply = false;
+    uint8_t dest_id = 0;
+    std::string payload;
 };
 
 }

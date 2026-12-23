@@ -19,13 +19,14 @@
 
 #include "mjlib/base/fast_stream.h"
 
-BOOST_AUTO_TEST_CASE(BasicCrcReadStreamTest) {
-  std::string data = "stuff";
-  mjlib::base::FastIStringStream istr(data);
-  mjlib::base::CrcReadStream<boost::crc_ccitt_type> dut(istr);
-  BOOST_TEST(dut.checksum() == 0xffff);
-  dut.ignore(1);
-  BOOST_TEST(dut.checksum() == 0xaf04);
-  dut.ignore(100);
-  BOOST_TEST(dut.checksum() == 0xf4c8);
+BOOST_AUTO_TEST_CASE(BasicCrcReadStreamTest)
+{
+    std::string data = "stuff";
+    mjlib::base::FastIStringStream istr(data);
+    mjlib::base::CrcReadStream<boost::crc_ccitt_type> dut(istr);
+    BOOST_TEST(dut.checksum() == 0xffff);
+    dut.ignore(1);
+    BOOST_TEST(dut.checksum() == 0xaf04);
+    dut.ignore(100);
+    BOOST_TEST(dut.checksum() == 0xf4c8);
 }

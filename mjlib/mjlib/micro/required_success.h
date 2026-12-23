@@ -16,27 +16,32 @@
 
 #include "async_types.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// Create a callback which must be invoked exactly once before this
 /// class is destroyed.
-class RequiredSuccess {
- public:
-  ErrorCallback Make() {
-    return [this](error_code ec) {
-      MJ_ASSERT(!done_);
-      MJ_ASSERT(!ec);
-      done_ = true;
-    };
-  }
+class RequiredSuccess
+{
+public:
+    ErrorCallback Make()
+    {
+        return [this](error_code ec) {
+            MJ_ASSERT(!done_);
+            MJ_ASSERT(!ec);
+            done_ = true;
+        };
+    }
 
-  ~RequiredSuccess() {
-    MJ_ASSERT(done_);
-  }
+    ~RequiredSuccess()
+    {
+        MJ_ASSERT(done_);
+    }
 
- private:
-  bool done_ = false;
+private:
+    bool done_ = false;
 };
 
 }

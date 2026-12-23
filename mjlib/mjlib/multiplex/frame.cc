@@ -21,26 +21,30 @@
 #include "mjlib/multiplex/format.h"
 #include "mjlib/multiplex/stream.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
-std::string Frame::encode() const {
-  base::FastOStringStream stream;
-  encode(&stream);
-  return std::string(stream.str());
+std::string Frame::encode() const
+{
+    base::FastOStringStream stream;
+    encode(&stream);
+    return std::string(stream.str());
 }
 
-void Frame::encode(base::WriteStream* stream) const {
-  base::CrcWriteStream<boost::crc_ccitt_type> crc_stream{*stream};
-  WriteStream writer{crc_stream};
+void Frame::encode(base::WriteStream *stream) const
+{
+    base::CrcWriteStream<boost::crc_ccitt_type> crc_stream{*stream};
+    WriteStream writer{crc_stream};
 
-  writer.Write<uint16_t>(Format::kHeader);
-  writer.Write<uint8_t>(source_id | (request_reply ? 0x80 : 0x00));
-  writer.Write<uint8_t>(dest_id);
-  writer.WriteVaruint(payload.size());
-  crc_stream.write(payload);
-  const uint16_t checksum = crc_stream.checksum();
-  writer.Write(checksum);
+    writer.Write<uint16_t>(Format::kHeader);
+    writer.Write<uint8_t>(source_id | (request_reply ? 0x80 : 0x00));
+    writer.Write<uint8_t>(dest_id);
+    writer.WriteVaruint(payload.size());
+    crc_stream.write(payload);
+    const uint16_t checksum = crc_stream.checksum();
+    writer.Write(checksum);
 }
 
 }

@@ -25,8 +25,10 @@
 #include "mjlib/base/system_error.h"
 #include "mjlib/io/async_types.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
 /// Provide a runtime configurable mechanism to select between
 /// multiple derived classes, each with unique configuration
@@ -38,109 +40,110 @@ namespace io {
 ///   base::ProgramOptionsArchive.
 /// * All other constructor arguments must be of the same type.
 /// * It must have an "AsyncStart" method of the normal form.
-template <typename Base, typename... Args>
-class Selector {
- public:
-  Selector(const boost::asio::any_io_executor& executor,
-           const std::string& selector_name)
-      : executor_(executor),
-        selector_name_(selector_name) {}
-
-  template <typename Derived>
-  void Register(
-      const std::string& name,
-      const typename Derived::Options& default_options =
-      typename Derived::Options()) {
-    auto derived = std::make_unique<Concrete<Derived>>(default_options);
-    items_.insert(std::make_pair(name, std::move(derived)));
-  }
-
-  clipp::group program_options() {
-    clipp::group result;
-
-    std::ostringstream help_text;
-    bool first = true;
-    for (auto& item_pair : items_) {
-      if (!first) {
-        help_text << "/";
-      }
-      first = false;
-      if (item_pair.first == name_) {
-        help_text << "*" << item_pair.first << "*";
-      } else {
-        help_text << item_pair.first;
-      }
+template <typename Base, typename... Args> class Selector
+{
+public:
+    Selector(const boost::asio::any_io_executor &executor, const std::string &selector_name)
+        : executor_(executor)
+        , selector_name_(selector_name)
+    {
     }
 
-    result.push_back(
-        (clipp::option(selector_name_) & clipp::value("arg", name_)) %
-        help_text.str()
-    );
-
-    for (auto& item_pair : items_) {
-      result.merge(clipp::with_prefix(
-                       (item_pair.first + "."),
-                       item_pair.second->program_options()));
+    template <typename Derived> void Register(const std::string &name, const typename Derived::Options &default_options = typename Derived::Options())
+    {
+        auto derived = std::make_unique<Concrete<Derived>>(default_options);
+        items_.insert(std::make_pair(name, std::move(derived)));
     }
 
-    return result;
-  }
+    clipp::group program_options()
+    {
+        clipp::group result;
 
-  void set_default(const std::string& name) { name_ = name; }
+        std::ostringstream help_text;
+        bool first = true;
+        for (auto &item_pair : items_) {
+            if (!first) {
+                help_text << "/";
+            }
+            first = false;
+            if (item_pair.first == name_) {
+                help_text << "*" << item_pair.first << "*";
+            } else {
+                help_text << item_pair.first;
+            }
+        }
 
-  Base* selected() { return selected_.get(); }
-  const Base* selected() const { return selected_.get(); }
+        result.push_back((clipp::option(selector_name_) & clipp::value("arg", name_)) % help_text.str());
 
-  void AsyncStart(mjlib::io::ErrorCallback callback, Args... args) {
-    const auto it = items_.find(name_);
-    base::system_error::throw_if(
-        it == items_.end(), "unknown type: '" + name_ + "'");
+        for (auto &item_pair : items_) {
+            result.merge(clipp::with_prefix((item_pair.first + "."), item_pair.second->program_options()));
+        }
 
-    selected_ =
-        it->second->AsyncStart(executor_, std::move(callback),
-                               std::forward<Args>(args)...);
-  }
-
- private:
-  class Holder {
-   public:
-    virtual ~Holder() {}
-
-    virtual clipp::group program_options() = 0;
-    virtual std::unique_ptr<Base> AsyncStart(
-        const boost::asio::any_io_executor&,
-        mjlib::io::ErrorCallback, Args...) = 0;
-  };
-
-  template <typename T>
-  class Concrete : public Holder {
-   public:
-    Concrete(const typename T::Options& options) : options_(options) {}
-    ~Concrete() override {}
-
-    clipp::group program_options() override {
-      return base::ClippArchive().Accept(&options_).release();
+        return result;
     }
 
-    std::unique_ptr<Base> AsyncStart(
-        const boost::asio::any_io_executor& executor,
-        io::ErrorCallback callback,
-        Args... args) override {
-      auto result = std::make_unique<T>(
-          executor, options_, std::forward<Args>(args)...);
-      result->AsyncStart(std::move(callback));
-      return result;
+    void set_default(const std::string &name)
+    {
+        name_ = name;
     }
 
-    typename T::Options options_;
-  };
+    Base *selected()
+    {
+        return selected_.get();
+    }
+    const Base *selected() const
+    {
+        return selected_.get();
+    }
 
-  boost::asio::any_io_executor executor_;
-  const std::string selector_name_;
-  std::unique_ptr<Base> selected_;
+    void AsyncStart(mjlib::io::ErrorCallback callback, Args... args)
+    {
+        const auto it = items_.find(name_);
+        base::system_error::throw_if(it == items_.end(), "unknown type: '" + name_ + "'");
 
-  std::string name_;
-  std::map<std::string, std::unique_ptr<Holder>> items_;
+        selected_ = it->second->AsyncStart(executor_, std::move(callback), std::forward<Args>(args)...);
+    }
+
+private:
+    class Holder
+    {
+    public:
+        virtual ~Holder() {}
+
+        virtual clipp::group program_options() = 0;
+        virtual std::unique_ptr<Base> AsyncStart(const boost::asio::any_io_executor &, mjlib::io::ErrorCallback, Args...) = 0;
+    };
+
+    template <typename T> class Concrete : public Holder
+    {
+    public:
+        Concrete(const typename T::Options &options)
+            : options_(options)
+        {
+        }
+        ~Concrete() override {}
+
+        clipp::group program_options() override
+        {
+            return base::ClippArchive().Accept(&options_).release();
+        }
+
+        std::unique_ptr<Base> AsyncStart(const boost::asio::any_io_executor &executor, io::ErrorCallback callback, Args... args) override
+        {
+            auto result = std::make_unique<T>(executor, options_, std::forward<Args>(args)...);
+            result->AsyncStart(std::move(callback));
+            return result;
+        }
+
+        typename T::Options options_;
+    };
+
+    boost::asio::any_io_executor executor_;
+    const std::string selector_name_;
+    std::unique_ptr<Base> selected_;
+
+    std::string name_;
+    std::map<std::string, std::unique_ptr<Holder>> items_;
 };
 
 }

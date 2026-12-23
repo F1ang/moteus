@@ -16,22 +16,30 @@
 
 #include <boost/filesystem.hpp>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-class TemporaryFile {
- public:
-  ~TemporaryFile() {
-    boost::filesystem::remove(path_);
-  }
+class TemporaryFile
+{
+public:
+    ~TemporaryFile()
+    {
+        boost::filesystem::remove(path_);
+    }
 
-  std::string native() const { return path_.native(); }
-  boost::filesystem::path path() const { return path_; }
+    std::string native() const
+    {
+        return path_.native();
+    }
+    boost::filesystem::path path() const
+    {
+        return path_;
+    }
 
- private:
-  boost::filesystem::path path_ =
-      boost::filesystem::temp_directory_path() /
-      boost::filesystem::unique_path();
+private:
+    boost::filesystem::path path_ = boost::filesystem::temp_directory_path() / boost::filesystem::unique_path();
 };
 
 }

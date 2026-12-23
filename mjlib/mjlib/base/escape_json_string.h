@@ -16,10 +16,12 @@
 
 #include <string>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-std::string EscapeJsonString(const std::string&);
+std::string EscapeJsonString(const std::string &);
 
 }
 }

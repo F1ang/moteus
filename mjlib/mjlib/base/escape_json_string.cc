@@ -17,60 +17,63 @@
 #include <cstdio>
 #include <sstream>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-std::string EscapeJsonString(const std::string& in) {
-  std::ostringstream out;
-  for (char c : in) {
-    switch (c) {
-      case '"': {
-        out << "\\\"";
-        break;
-      }
-      case '\\': {
-        out << "\\\\";
-        break;
-      }
-      case '\b': {
-        out << "\\b";
-        break;
-      }
-      case '\f': {
-        out << "\\f";
-        break;
-      }
-      case '\n': {
-        out << "\\n";
-        break;
-      }
-      case '\r': {
-        out << "\\r";
-        break;
-      }
-      case '\t': {
-        out << "\\t";
-        break;
-      }
-      default: {
-        const auto u = static_cast<unsigned char>(c);
-        if (u < 0x20) {
-          // RFC 8259 sec 7 requires every control character in
-          // U+0000..U+001F to be escaped. Anything not covered above
-          // (NUL, VT, ESC, DEL-region controls, etc.) gets the
-          // generic \u00xx form.
-          char buf[7];
-          std::snprintf(buf, sizeof(buf), "\\u%04x", u);
-          out << buf;
-        } else {
-          out << c;
+std::string EscapeJsonString(const std::string &in)
+{
+    std::ostringstream out;
+    for (char c : in) {
+        switch (c) {
+        case '"': {
+            out << "\\\"";
+            break;
         }
-        break;
-      }
+        case '\\': {
+            out << "\\\\";
+            break;
+        }
+        case '\b': {
+            out << "\\b";
+            break;
+        }
+        case '\f': {
+            out << "\\f";
+            break;
+        }
+        case '\n': {
+            out << "\\n";
+            break;
+        }
+        case '\r': {
+            out << "\\r";
+            break;
+        }
+        case '\t': {
+            out << "\\t";
+            break;
+        }
+        default: {
+            const auto u = static_cast<unsigned char>(c);
+            if (u < 0x20) {
+                // RFC 8259 sec 7 requires every control character in
+                // U+0000..U+001F to be escaped. Anything not covered above
+                // (NUL, VT, ESC, DEL-region controls, etc.) gets the
+                // generic \u00xx form.
+                char buf[7];
+                std::snprintf(buf, sizeof(buf), "\\u%04x", u);
+                out << buf;
+            } else {
+                out << c;
+            }
+            break;
+        }
+        }
     }
-  }
 
-  return out.str();
+    return out.str();
 }
 
 }

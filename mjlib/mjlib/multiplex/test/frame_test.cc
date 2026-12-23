@@ -16,12 +16,13 @@
 
 #include <boost/test/auto_unit_test.hpp>
 
-BOOST_AUTO_TEST_CASE(BasicFrameTest) {
-  mjlib::multiplex::Frame dut;
-  dut.source_id = 1;
-  dut.dest_id = 2;
-  dut.request_reply = false;
-  dut.payload = " ";
-  auto result = dut.encode();
-  BOOST_TEST(result == std::string("\x54\xab\x01\x02\x01\x20\x39\xb1", 8));
+BOOST_AUTO_TEST_CASE(BasicFrameTest)
+{
+    mjlib::multiplex::Frame dut;
+    dut.source_id = 1;
+    dut.dest_id = 2;
+    dut.request_reply = false;
+    dut.payload = " ";
+    auto result = dut.encode();
+    BOOST_TEST(result == std::string("\x54\xab\x01\x02\x01\x20\x39\xb1", 8));
 }

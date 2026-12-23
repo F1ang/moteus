@@ -19,40 +19,54 @@
 #include "mjlib/base/fast_stream.h"
 #include "mjlib/base/stream.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-class RecordingStream : public ReadStream {
- public:
-  RecordingStream(ReadStream& istr) : istr_(istr) {}
-
-  void read(const string_span& buffer) override {
-    istr_.read(buffer);
-    std::streamsize result = istr_.gcount();
-    ostr_.write(std::string_view(buffer.data(), result));
-  }
-
-  void ignore(std::streamsize size) override {
-    // Early-out: a zero-length ignore on a freshly constructed
-    // RecordingStream would otherwise form &ignore_buffer_[0] on an
-    // empty std::vector, which is UB.
-    if (size <= 0) { return; }
-    if (static_cast<std::streamsize>(ignore_buffer_.size()) < size) {
-      ignore_buffer_.resize(size);
+class RecordingStream : public ReadStream
+{
+public:
+    RecordingStream(ReadStream &istr)
+        : istr_(istr)
+    {
     }
-    istr_.read({ignore_buffer_.data(), size});
-    ostr_.write(std::string_view(ignore_buffer_.data(), istr_.gcount()));
-  }
 
-  std::streamsize gcount() const override {
-    return istr_.gcount();
-  }
+    void read(const string_span &buffer) override
+    {
+        istr_.read(buffer);
+        std::streamsize result = istr_.gcount();
+        ostr_.write(std::string_view(buffer.data(), result));
+    }
 
-  std::string str() const { return ostr_.str(); }
+    void ignore(std::streamsize size) override
+    {
+        // Early-out: a zero-length ignore on a freshly constructed
+        // RecordingStream would otherwise form &ignore_buffer_[0] on an
+        // empty std::vector, which is UB.
+        if (size <= 0) {
+            return;
+        }
+        if (static_cast<std::streamsize>(ignore_buffer_.size()) < size) {
+            ignore_buffer_.resize(size);
+        }
+        istr_.read({ignore_buffer_.data(), size});
+        ostr_.write(std::string_view(ignore_buffer_.data(), istr_.gcount()));
+    }
 
-  ReadStream& istr_;
-  FastOStringStream ostr_;
-  std::vector<char> ignore_buffer_;
+    std::streamsize gcount() const override
+    {
+        return istr_.gcount();
+    }
+
+    std::string str() const
+    {
+        return ostr_.str();
+    }
+
+    ReadStream &istr_;
+    FastOStringStream ostr_;
+    std::vector<char> ignore_buffer_;
 };
 }
 }

@@ -16,31 +16,26 @@
 
 #include <boost/test/auto_unit_test.hpp>
 
-BOOST_AUTO_TEST_CASE(AtomicEventQueueTest) {
-  mjlib::micro::AtomicEventQueue<4> dut;
+BOOST_AUTO_TEST_CASE(AtomicEventQueueTest)
+{
+    mjlib::micro::AtomicEventQueue<4> dut;
 
-  int count1 = 0;
-  dut.Queue([&]() {
-      count1++;
-    });
+    int count1 = 0;
+    dut.Queue([&]() { count1++; });
 
-  BOOST_TEST(count1 == 0);
-  dut.Poll();
-  BOOST_TEST(count1 == 1);
-  count1 = 0;
+    BOOST_TEST(count1 == 0);
+    dut.Poll();
+    BOOST_TEST(count1 == 1);
+    count1 = 0;
 
-  dut.Queue([&]() {
-      count1++;
-    });
-  int count2 = 0;
-  dut.Queue([&]() {
-      count2++;
-    });
+    dut.Queue([&]() { count1++; });
+    int count2 = 0;
+    dut.Queue([&]() { count2++; });
 
-  BOOST_TEST(count1 == 0);
-  BOOST_TEST(count2 == 0);
+    BOOST_TEST(count1 == 0);
+    BOOST_TEST(count2 == 0);
 
-  dut.Poll();
-  BOOST_TEST(count1 == 1);
-  BOOST_TEST(count2 == 1);
+    dut.Poll();
+    BOOST_TEST(count1 == 1);
+    BOOST_TEST(count2 == 1);
 }

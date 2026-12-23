@@ -18,20 +18,23 @@
 
 #include "mjlib/micro/error_code.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 enum class errc {
-  kDelimiterNotFound = 1,
+    kDelimiterNotFound = 1,
 };
 
 micro::error_code make_error_code(errc);
 }
 
-namespace micro {
+namespace micro
+{
 
-template <>
-struct is_error_code_enum<mjlib::micro::errc> : std::true_type {};
+template <> struct is_error_code_enum<mjlib::micro::errc> : std::true_type {
+};
 
 }
 }

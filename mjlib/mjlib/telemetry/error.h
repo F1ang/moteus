@@ -18,22 +18,24 @@
 
 #include "mjlib/base/error_code.h"
 
-namespace mjlib {
-namespace telemetry {
+namespace mjlib
+{
+namespace telemetry
+{
 
 enum class errc {
-  kInvalidType = 1,
-  kInvalidUnionIndex,
-  kInvalidHeader,
-  kInvalidBlockType,
-  kInvalidHeaderFlags,
-  kUnknownBlockDataFlag,
-  kUnknownBlockSchemaFlag,
-  kUnknownIndexFlag,
-  kUnknownSeekMarkerFlag,
-  kDataChecksumMismatch,
-  kDecompressionError,
-  kTypeMismatch,
+    kInvalidType = 1,
+    kInvalidUnionIndex,
+    kInvalidHeader,
+    kInvalidBlockType,
+    kInvalidHeaderFlags,
+    kUnknownBlockDataFlag,
+    kUnknownBlockSchemaFlag,
+    kUnknownIndexFlag,
+    kUnknownSeekMarkerFlag,
+    kDataChecksumMismatch,
+    kDecompressionError,
+    kTypeMismatch,
 };
 
 boost::system::error_code make_error_code(errc);
@@ -41,11 +43,13 @@ boost::system::error_code make_error_code(errc);
 }
 }
 
-namespace boost {
-namespace system {
+namespace boost
+{
+namespace system
+{
 
-template <>
-struct is_error_code_enum<mjlib::telemetry::errc> : std::true_type {};
+template <> struct is_error_code_enum<mjlib::telemetry::errc> : std::true_type {
+};
 
 }
 }

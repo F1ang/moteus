@@ -19,10 +19,12 @@
 // 'mjlib::base::assertion_failed' with the given signature in order
 // to customize the assertion behavior.
 
-namespace mjlib {
-namespace base {
-void assertion_failed(const char* expression, const char* filename, int line);
+namespace mjlib
+{
+namespace base
+{
+void assertion_failed(const char *expression, const char *filename, int line);
 }
 }
 
-#define MJ_ASSERT(expr) !!(expr) ? ((void) 0) : ::mjlib::base::assertion_failed(#expr, __FILE__, __LINE__)
+#define MJ_ASSERT(expr) !!(expr) ? ((void)0) : ::mjlib::base::assertion_failed(#expr, __FILE__, __LINE__)

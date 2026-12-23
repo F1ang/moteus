@@ -17,16 +17,18 @@
 #include <sstream>
 #include <string>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// This is a simplified version of boost::lexical_cast that is much
 /// faster.
-template <typename T>
-std::string Stringify(const T& rhs) {
-  std::ostringstream ostr;
-  ostr << rhs;
-  return ostr.str();
+template <typename T> std::string Stringify(const T &rhs)
+{
+    std::ostringstream ostr;
+    ostr << rhs;
+    return ostr.str();
 }
 
 }

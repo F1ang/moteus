@@ -18,17 +18,14 @@
 
 using mjlib::base::Limit;
 
-BOOST_AUTO_TEST_CASE(LimitTest) {
-  BOOST_TEST(Limit(0, -1, 1) == 0);
-  BOOST_TEST(Limit(0.0, -1.0, 1.0) == 0.0);
-  BOOST_TEST(Limit(-2.0, -1.0, 1.0) == -1.0);
-  BOOST_TEST(Limit(2.0, -1.0, 1.0) == 1.0);
-  BOOST_TEST(
-      Limit(2.0, std::numeric_limits<double>::signaling_NaN(), 1.0) == 1.0);
-  BOOST_TEST(
-      Limit(-2.0, std::numeric_limits<double>::signaling_NaN(), 1.0) == -2.0);
-  BOOST_TEST(
-      Limit(2.0, -1.0, std::numeric_limits<double>::signaling_NaN()) == 2.0);
-  BOOST_TEST(
-      Limit(-2.0, -1.0, std::numeric_limits<double>::signaling_NaN()) == -1.0);
+BOOST_AUTO_TEST_CASE(LimitTest)
+{
+    BOOST_TEST(Limit(0, -1, 1) == 0);
+    BOOST_TEST(Limit(0.0, -1.0, 1.0) == 0.0);
+    BOOST_TEST(Limit(-2.0, -1.0, 1.0) == -1.0);
+    BOOST_TEST(Limit(2.0, -1.0, 1.0) == 1.0);
+    BOOST_TEST(Limit(2.0, std::numeric_limits<double>::signaling_NaN(), 1.0) == 1.0);
+    BOOST_TEST(Limit(-2.0, std::numeric_limits<double>::signaling_NaN(), 1.0) == -2.0);
+    BOOST_TEST(Limit(2.0, -1.0, std::numeric_limits<double>::signaling_NaN()) == 2.0);
+    BOOST_TEST(Limit(-2.0, -1.0, std::numeric_limits<double>::signaling_NaN()) == -1.0);
 }

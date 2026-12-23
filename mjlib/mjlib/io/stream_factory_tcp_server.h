@@ -16,12 +16,14 @@
 
 #include "mjlib/io/stream_factory.h"
 
-namespace mjlib {
-namespace io {
-namespace detail {
+namespace mjlib
+{
+namespace io
+{
+namespace detail
+{
 
-void AsyncCreateTcpServer(const boost::asio::any_io_executor&,
-                          const StreamFactory::Options&, StreamHandler);
+void AsyncCreateTcpServer(const boost::asio::any_io_executor &, const StreamFactory::Options &, StreamHandler);
 
 }
 }

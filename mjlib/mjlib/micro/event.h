@@ -18,11 +18,13 @@
 
 #include "mjlib/micro/async_types.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// This type is used to post events onto some event queue.
-using EventPoster = base::inplace_function<void (VoidCallback)>;
+using EventPoster = base::inplace_function<void(VoidCallback)>;
 
 }
 }

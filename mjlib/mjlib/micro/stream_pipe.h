@@ -17,48 +17,54 @@
 #include "mjlib/micro/async_stream.h"
 #include "mjlib/micro/event.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// Provides a programmatic mechanism for creating a "pipe", where two
 /// streams write and read from each other.
-class StreamPipe {
- public:
-  /// @param event_poster - all callbacks are invoked using this event
-  /// queue
-  StreamPipe(EventPoster event_poster) noexcept;
+class StreamPipe
+{
+public:
+    /// @param event_poster - all callbacks are invoked using this event
+    /// queue
+    StreamPipe(EventPoster event_poster) noexcept;
 
-  AsyncStream* side_a() noexcept;
-  AsyncStream* side_b() noexcept;
+    AsyncStream *side_a() noexcept;
+    AsyncStream *side_b() noexcept;
 
- private:
-  const EventPoster poster_;
+private:
+    const EventPoster poster_;
 
-  class Side : public AsyncStream {
-   public:
-    Side(StreamPipe* parent, Side* other) : parent_(parent), other_(other) {}
+    class Side : public AsyncStream
+    {
+    public:
+        Side(StreamPipe *parent, Side *other)
+            : parent_(parent)
+            , other_(other)
+        {
+        }
 
-    void AsyncReadSome(const base::string_span& buffer,
-                       const SizeCallback& callback) override;
+        void AsyncReadSome(const base::string_span &buffer, const SizeCallback &callback) override;
 
-    void AsyncWriteSome(const std::string_view& buffer,
-                        const SizeCallback& callback) override;
+        void AsyncWriteSome(const std::string_view &buffer, const SizeCallback &callback) override;
 
-   private:
-    StreamPipe* const parent_;
-    Side* const other_;
+    private:
+        StreamPipe *const parent_;
+        Side *const other_;
 
-    base::string_span outstanding_read_buffer_;
-    SizeCallback outstanding_read_callback_;
-    SizeCallback pending_read_callback_;
+        base::string_span outstanding_read_buffer_;
+        SizeCallback outstanding_read_callback_;
+        SizeCallback pending_read_callback_;
 
-    std::string_view outstanding_write_buffer_;
-    SizeCallback outstanding_write_callback_;
-    SizeCallback pending_write_callback_;
-  };
+        std::string_view outstanding_write_buffer_;
+        SizeCallback outstanding_write_callback_;
+        SizeCallback pending_write_callback_;
+    };
 
-  Side side_a_;
-  Side side_b_;
+    Side side_a_;
+    Side side_b_;
 };
 
 }

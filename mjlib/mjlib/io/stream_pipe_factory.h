@@ -20,19 +20,22 @@
 
 #include "mjlib/io/async_stream.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
-class StreamPipeFactory {
- public:
-  StreamPipeFactory(const boost::asio::any_io_executor&);
-  ~StreamPipeFactory();
+class StreamPipeFactory
+{
+public:
+    StreamPipeFactory(const boost::asio::any_io_executor &);
+    ~StreamPipeFactory();
 
-  SharedStream GetStream(const std::string& key, int direction);
+    SharedStream GetStream(const std::string &key, int direction);
 
- private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 }

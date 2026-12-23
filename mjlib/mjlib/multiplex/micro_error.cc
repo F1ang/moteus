@@ -14,28 +14,38 @@
 
 #include "mjlib/multiplex/micro_error.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
-namespace {
+namespace
+{
 struct ErrorCategory : micro::error_category {
-  const char* name() const noexcept override { return "mjlib.multiplex"; }
-  std::string_view message(int condition) const override {
-    switch (static_cast<errc>(condition)) {
-      case errc::kPayloadTruncated: return "payload truncated";
+    const char *name() const noexcept override
+    {
+        return "mjlib.multiplex";
     }
-    return "unknown";
-  }
+    std::string_view message(int condition) const override
+    {
+        switch (static_cast<errc>(condition)) {
+        case errc::kPayloadTruncated:
+            return "payload truncated";
+        }
+        return "unknown";
+    }
 };
 
-const micro::error_category& get_error_category() {
-  static ErrorCategory result;
-  return result;
+const micro::error_category &get_error_category()
+{
+    static ErrorCategory result;
+    return result;
 }
 }
 
-micro::error_code make_error_code(errc err) {
-  return micro::error_code(static_cast<int>(err), get_error_category());
+micro::error_code make_error_code(errc err)
+{
+    return micro::error_code(static_cast<int>(err), get_error_category());
 }
 
 }

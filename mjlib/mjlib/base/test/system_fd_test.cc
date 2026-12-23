@@ -24,46 +24,48 @@
 
 using mjlib::base::SystemFd;
 
-BOOST_AUTO_TEST_CASE(SystemFdMoveAssignmentClosesPriorFd) {
-  int pipe_a[2] = {};
-  int pipe_b[2] = {};
-  BOOST_REQUIRE(::pipe(pipe_a) == 0);
-  BOOST_REQUIRE(::pipe(pipe_b) == 0);
+BOOST_AUTO_TEST_CASE(SystemFdMoveAssignmentClosesPriorFd)
+{
+    int pipe_a[2] = {};
+    int pipe_b[2] = {};
+    BOOST_REQUIRE(::pipe(pipe_a) == 0);
+    BOOST_REQUIRE(::pipe(pipe_b) == 0);
 
-  SystemFd a{pipe_a[0]};
-  SystemFd b{pipe_b[0]};
-  const int original_a_fd = static_cast<int>(a);
-  BOOST_REQUIRE(::fcntl(original_a_fd, F_GETFD) >= 0);
+    SystemFd a{pipe_a[0]};
+    SystemFd b{pipe_b[0]};
+    const int original_a_fd = static_cast<int>(a);
+    BOOST_REQUIRE(::fcntl(original_a_fd, F_GETFD) >= 0);
 
-  a = std::move(b);
+    a = std::move(b);
 
-  // The fd that `a` previously owned must have been closed by the
-  // move-assignment, otherwise it leaks.
-  errno = 0;
-  const int status = ::fcntl(original_a_fd, F_GETFD);
-  BOOST_TEST(status == -1);
-  BOOST_TEST(errno == EBADF);
+    // The fd that `a` previously owned must have been closed by the
+    // move-assignment, otherwise it leaks.
+    errno = 0;
+    const int status = ::fcntl(original_a_fd, F_GETFD);
+    BOOST_TEST(status == -1);
+    BOOST_TEST(errno == EBADF);
 
-  // Clean up the write ends, since SystemFd only owns the read ends.
-  ::close(pipe_a[1]);
-  ::close(pipe_b[1]);
+    // Clean up the write ends, since SystemFd only owns the read ends.
+    ::close(pipe_a[1]);
+    ::close(pipe_b[1]);
 }
 
-BOOST_AUTO_TEST_CASE(SystemFdSelfMoveAssignmentDoesNotLose) {
-  int pipe_fds[2] = {};
-  BOOST_REQUIRE(::pipe(pipe_fds) == 0);
+BOOST_AUTO_TEST_CASE(SystemFdSelfMoveAssignmentDoesNotLose)
+{
+    int pipe_fds[2] = {};
+    BOOST_REQUIRE(::pipe(pipe_fds) == 0);
 
-  SystemFd a{pipe_fds[0]};
-  const int original_fd = static_cast<int>(a);
+    SystemFd a{pipe_fds[0]};
+    const int original_fd = static_cast<int>(a);
 
-  // Deliberately exercise the self-move guard.
+    // Deliberately exercise the self-move guard.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wself-move"
-  a = std::move(a);
+    a = std::move(a);
 #pragma GCC diagnostic pop
 
-  BOOST_TEST(static_cast<int>(a) == original_fd);
-  BOOST_TEST(::fcntl(original_fd, F_GETFD) >= 0);
+    BOOST_TEST(static_cast<int>(a) == original_fd);
+    BOOST_TEST(::fcntl(original_fd, F_GETFD) >= 0);
 
-  ::close(pipe_fds[1]);
+    ::close(pipe_fds[1]);
 }

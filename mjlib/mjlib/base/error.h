@@ -16,11 +16,13 @@
 
 #include <boost/system/error_code.hpp>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 enum class error {
-  kJsonParse = 1,
+    kJsonParse = 1,
 };
 
 boost::system::error_code make_error_code(error);
@@ -28,11 +30,13 @@ boost::system::error_code make_error_code(error);
 }
 }
 
-namespace boost {
-namespace system {
+namespace boost
+{
+namespace system
+{
 
-template <>
-struct is_error_code_enum<mjlib::base::error> : std::true_type {};
+template <> struct is_error_code_enum<mjlib::base::error> : std::true_type {
+};
 
 }
 }

@@ -18,32 +18,33 @@
 
 using mjlib::base::string_span;
 
-BOOST_AUTO_TEST_CASE(BasicStringSpan) {
-  {
-    string_span empty;
-    BOOST_TEST(empty.data() == nullptr);
-    BOOST_TEST(empty.size() == 0);
-    BOOST_TEST(empty.length() == 0);
-    BOOST_TEST(empty.empty() == true);
-  }
-
-  {
-    char data[] = "stuff";
-    auto span = string_span::ensure_z(data);
-    BOOST_TEST(span.size() == 5);
-    BOOST_TEST(span.length() == 5);
-    BOOST_TEST(span.empty() == false);
-    BOOST_TEST(span[0] == 's');
-    BOOST_TEST(span(0) == 's');
-
-    int count = 0;
-    for (char c: span) {
-      BOOST_TEST(c != 0);
-      count++;
+BOOST_AUTO_TEST_CASE(BasicStringSpan)
+{
+    {
+        string_span empty;
+        BOOST_TEST(empty.data() == nullptr);
+        BOOST_TEST(empty.size() == 0);
+        BOOST_TEST(empty.length() == 0);
+        BOOST_TEST(empty.empty() == true);
     }
-    BOOST_TEST(count == 5);
 
-    span[1] = 'd';
-    BOOST_TEST(data[1] == 'd');
-  }
+    {
+        char data[] = "stuff";
+        auto span = string_span::ensure_z(data);
+        BOOST_TEST(span.size() == 5);
+        BOOST_TEST(span.length() == 5);
+        BOOST_TEST(span.empty() == false);
+        BOOST_TEST(span[0] == 's');
+        BOOST_TEST(span(0) == 's');
+
+        int count = 0;
+        for (char c : span) {
+            BOOST_TEST(c != 0);
+            count++;
+        }
+        BOOST_TEST(count == 5);
+
+        span[1] = 'd';
+        BOOST_TEST(data[1] == 'd');
+    }
 }

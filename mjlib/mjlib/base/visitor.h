@@ -39,8 +39,10 @@
 
 #include "mjlib/base/detail/serialize.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 // template <typename T>
 // struct ExternalSerializer {
@@ -51,28 +53,28 @@ namespace base {
 /// This function object may be used to invoke the "correct" Serialize
 /// method for a given type.
 inline constexpr auto Serialize =
-    [](auto&& object, auto&& archive) ->
-    decltype(mjlib::base::detail::Serialize(std::forward<decltype(object)>(object), std::forward<decltype(archive)>(archive))) {
-  return mjlib::base::detail::Serialize(std::forward<decltype(object)>(object), std::forward<decltype(archive)>(archive));
+    [](auto &&object,
+       auto &&archive) -> decltype(mjlib::base::detail::Serialize(std::forward<decltype(object)>(object), std::forward<decltype(archive)>(archive))) {
+    return mjlib::base::detail::Serialize(std::forward<decltype(object)>(object), std::forward<decltype(archive)>(archive));
 };
 
 /// This returns 'true' if the object is a structure which can be
 /// serialized.
-template <typename T>
-inline constexpr bool IsNativeSerializable(T* = 0) {
-  return mjlib::base::detail::IsNativeSerializable<T>();
+template <typename T> inline constexpr bool IsNativeSerializable(T * = 0)
+{
+    return mjlib::base::detail::IsNativeSerializable<T>();
 }
 
 /// This returns 'true' if the object is a structure which has an
 /// external serializer defined.
-template <typename T>
-inline constexpr bool IsExternalSerializable(T* = 0) {
-  return mjlib::base::detail::IsExternalSerializable<T>();
+template <typename T> inline constexpr bool IsExternalSerializable(T * = 0)
+{
+    return mjlib::base::detail::IsExternalSerializable<T>();
 }
 
-template <typename T>
-inline constexpr bool IsSerializable(T* = 0) {
-  return IsNativeSerializable<T>() || IsExternalSerializable<T>();
+template <typename T> inline constexpr bool IsSerializable(T * = 0)
+{
+    return IsNativeSerializable<T>() || IsExternalSerializable<T>();
 }
 
 /// template <typename T>
@@ -83,39 +85,52 @@ inline constexpr bool IsSerializable(T* = 0) {
 ///   void set_value(T); // may take a T or const T&
 /// };
 
-
 /// A class which models the NameValuePair concept that stores a
 /// pointer to the underlying data.
-template <typename T>
-class ReferenceNameValuePair {
- public:
-  ReferenceNameValuePair(T* value, const char* name)
-      : value_(value), name_(name) {}
-  const T& get_value() const { return *value_; }
-  void set_value(const T& value) const { *value_ = value; }
+template <typename T> class ReferenceNameValuePair
+{
+public:
+    ReferenceNameValuePair(T *value, const char *name)
+        : value_(value)
+        , name_(name)
+    {
+    }
+    const T &get_value() const
+    {
+        return *value_;
+    }
+    void set_value(const T &value) const
+    {
+        *value_ = value;
+    }
 
-  T* value() const { return value_; }
+    T *value() const
+    {
+        return value_;
+    }
 
-  const char* name() const { return name_; }
+    const char *name() const
+    {
+        return name_;
+    }
 
- private:
-  T* const value_;
-  const char* const name_;
+private:
+    T *const value_;
+    const char *const name_;
 };
 
-template <typename T>
-ReferenceNameValuePair<T> MakeNameValuePair(T* value, const char* name) {
-  return ReferenceNameValuePair<T>(value, name);
+template <typename T> ReferenceNameValuePair<T> MakeNameValuePair(T *value, const char *name)
+{
+    return ReferenceNameValuePair<T>(value, name);
 }
 
 /// Clients can specialize this structure to declare enumeration
 /// types.
-template <typename T>
-struct IsEnum {
-  static constexpr bool value = false;
+template <typename T> struct IsEnum {
+    static constexpr bool value = false;
 
-  /// Any specialization should declare the following.
-  // using NameMapGetter = X;
+    /// Any specialization should declare the following.
+    // using NameMapGetter = X;
 };
 
 }

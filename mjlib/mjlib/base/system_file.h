@@ -16,46 +16,68 @@
 
 #include <stdio.h>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// Manages ownership of a system file descriptor.
-class SystemFile {
- public:
-  SystemFile() : fd_(nullptr) {}
-  SystemFile(FILE* file) : fd_(file) {}
-
-  SystemFile(SystemFile&& rhs) noexcept {
-    fd_ = rhs.fd_;
-    rhs.fd_ = nullptr;
-  }
-
-  SystemFile& operator=(SystemFile&& rhs) noexcept {
-    if (this != &rhs) {
-      // Release the FILE* this currently owns before adopting the
-      // source's. Without this the previous file (and its fd) leaked.
-      if (fd_) { ::fclose(fd_); }
-      fd_ = rhs.fd_;
-      rhs.fd_ = nullptr;
+class SystemFile
+{
+public:
+    SystemFile()
+        : fd_(nullptr)
+    {
     }
-    return *this;
-  }
+    SystemFile(FILE *file)
+        : fd_(file)
+    {
+    }
 
-  ~SystemFile() {
-    // fclose(NULL) is undefined behavior; on glibc it segfaults.
-    // fd_ is null after default construction or after the source of
-    // a move.
-    if (fd_) { ::fclose(fd_); }
-  }
+    SystemFile(SystemFile &&rhs) noexcept
+    {
+        fd_ = rhs.fd_;
+        rhs.fd_ = nullptr;
+    }
 
-  SystemFile(const SystemFile&) = delete;
-  SystemFile& operator=(const SystemFile&) = delete;
+    SystemFile &operator=(SystemFile &&rhs) noexcept
+    {
+        if (this != &rhs) {
+            // Release the FILE* this currently owns before adopting the
+            // source's. Without this the previous file (and its fd) leaked.
+            if (fd_) {
+                ::fclose(fd_);
+            }
+            fd_ = rhs.fd_;
+            rhs.fd_ = nullptr;
+        }
+        return *this;
+    }
 
-  operator FILE*() { return fd_; }
-  operator FILE*() const { return fd_; }
+    ~SystemFile()
+    {
+        // fclose(NULL) is undefined behavior; on glibc it segfaults.
+        // fd_ is null after default construction or after the source of
+        // a move.
+        if (fd_) {
+            ::fclose(fd_);
+        }
+    }
 
- private:
-  FILE* fd_ = nullptr;
+    SystemFile(const SystemFile &) = delete;
+    SystemFile &operator=(const SystemFile &) = delete;
+
+    operator FILE *()
+    {
+        return fd_;
+    }
+    operator FILE *() const
+    {
+        return fd_;
+    }
+
+private:
+    FILE *fd_ = nullptr;
 };
 
 }

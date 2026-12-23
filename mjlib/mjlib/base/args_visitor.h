@@ -16,38 +16,45 @@
 
 #include "mjlib/base/visitor.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 struct ArgumentTraits {
-  const char* help = nullptr;
-  const char* label = nullptr;
+    const char *help = nullptr;
+    const char *label = nullptr;
 };
 
-template <typename T>
-class ReferenceNameValuePairTraits : public ReferenceNameValuePair<T> {
- public:
-  using ReferenceNameValuePair<T>::ReferenceNameValuePair;
+template <typename T> class ReferenceNameValuePairTraits : public ReferenceNameValuePair<T>
+{
+public:
+    using ReferenceNameValuePair<T>::ReferenceNameValuePair;
 
-  const ArgumentTraits& argument_traits() const { return argument_traits_; }
+    const ArgumentTraits &argument_traits() const
+    {
+        return argument_traits_;
+    }
 
-  ReferenceNameValuePairTraits& help(const char* text) {
-    argument_traits_.help = text;
-    return *this;
-  }
+    ReferenceNameValuePairTraits &help(const char *text)
+    {
+        argument_traits_.help = text;
+        return *this;
+    }
 
-  ReferenceNameValuePairTraits& label(const char* text) {
-    argument_traits_.label = text;
-    return *this;
-  }
+    ReferenceNameValuePairTraits &label(const char *text)
+    {
+        argument_traits_.label = text;
+        return *this;
+    }
 
- private:
-  ArgumentTraits argument_traits_;
+private:
+    ArgumentTraits argument_traits_;
 };
 
-template <typename T>
-ReferenceNameValuePairTraits<T> MakeNameValuePairTraits(T* value, const char* name) {
-  return ReferenceNameValuePairTraits<T>(value, name);
+template <typename T> ReferenceNameValuePairTraits<T> MakeNameValuePairTraits(T *value, const char *name)
+{
+    return ReferenceNameValuePairTraits<T>(value, name);
 }
 
 #define MJ_NVPT(x) mjlib::base::MakeNameValuePairTraits(&x, #x)

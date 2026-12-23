@@ -25,44 +25,39 @@
 
 #include "mjlib/base/inifile.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-inline clipp::doc_formatting UsageFormat() {
-  return clipp::doc_formatting()
-      .first_column(2)
-      .doc_column(40);
+inline clipp::doc_formatting UsageFormat()
+{
+    return clipp::doc_formatting().first_column(2).doc_column(40);
 }
 
-template <typename Token>
-void EmitUsage(std::ostream& ostr, const Token& token, clipp::doc_formatting format = UsageFormat()) {
-  ostr << "Usage:\n"
-       << clipp::documentation(
-           token, format, clipp::param_filter{}.has_doc(clipp::tri::either))
-       << "\n";
+template <typename Token> void EmitUsage(std::ostream &ostr, const Token &token, clipp::doc_formatting format = UsageFormat())
+{
+    ostr << "Usage:\n" << clipp::documentation(token, format, clipp::param_filter{}.has_doc(clipp::tri::either)) << "\n";
 }
 
-template <typename Token>
-void ClippParse(int argc, char** argv, const Token& token) {
-  clipp::group group;
-  group = (
-      clipp::option("-h", "--help").call([&]() {
-          EmitUsage(std::cout, group);
-          std::exit(0);
-        }),
-      clipp::with_prefixes_short_long("-", "--", token)
-  );
-  if (!clipp::parse(argc, argv, group)) {
-    std::cerr << "Invalid options, try --help\n";
-    std::exit(1);
-  }
+template <typename Token> void ClippParse(int argc, char **argv, const Token &token)
+{
+    clipp::group group;
+    group = (clipp::option("-h", "--help").call([&]() {
+        EmitUsage(std::cout, group);
+        std::exit(0);
+    }),
+             clipp::with_prefixes_short_long("-", "--", token));
+    if (!clipp::parse(argc, argv, group)) {
+        std::cerr << "Invalid options, try --help\n";
+        std::exit(1);
+    }
 }
 
-template <typename Token>
-void ClippParseIni(std::istream& istr, const Token& token) {
-  std::vector<std::string> tokenize = ReadIniOptionStream(istr);
-  clipp::parse(tokenize.begin(), tokenize.end(),
-               clipp::with_prefixes_short_long("-", "--", token));
+template <typename Token> void ClippParseIni(std::istream &istr, const Token &token)
+{
+    std::vector<std::string> tokenize = ReadIniOptionStream(istr);
+    clipp::parse(tokenize.begin(), tokenize.end(), clipp::with_prefixes_short_long("-", "--", token));
 }
 
 }

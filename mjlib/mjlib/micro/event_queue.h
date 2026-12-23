@@ -19,37 +19,42 @@
 #include "mjlib/micro/async_types.h"
 #include "mjlib/micro/event.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-class EventQueue {
- public:
-  EventPoster MakePoster() {
-    return [this](VoidCallback cbk) {
-      this->Post(std::move(cbk));
-    };
-  }
-
-  void Post(VoidCallback cbk) {
-    events_.push_back(std::move(cbk));
-  }
-
-  void Poll() {
-    while (!events_.empty()) {
-      auto copy = events_;
-      events_ = {};
-      for (auto& item : copy) {
-        item();
-      }
+class EventQueue
+{
+public:
+    EventPoster MakePoster()
+    {
+        return [this](VoidCallback cbk) { this->Post(std::move(cbk)); };
     }
-  }
 
-  bool empty() const {
-    return events_.empty();
-  }
+    void Post(VoidCallback cbk)
+    {
+        events_.push_back(std::move(cbk));
+    }
 
- private:
-  std::deque<VoidCallback> events_;
+    void Poll()
+    {
+        while (!events_.empty()) {
+            auto copy = events_;
+            events_ = {};
+            for (auto &item : copy) {
+                item();
+            }
+        }
+    }
+
+    bool empty() const
+    {
+        return events_.empty();
+    }
+
+private:
+    std::deque<VoidCallback> events_;
 };
 
 }

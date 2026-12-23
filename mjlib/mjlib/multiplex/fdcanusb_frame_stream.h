@@ -24,43 +24,42 @@
 #include "mjlib/multiplex/frame_stream.h"
 #include "mjlib/multiplex/frame.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
 /// Writes and reads a set of multiplex frames over a RS485 based
 /// connection.
-class FdcanusbFrameStream : public FrameStream {
- public:
-  struct Options {
-    template <typename Archive>
-    void Serialize(Archive*) {}
-  };
+class FdcanusbFrameStream : public FrameStream
+{
+public:
+    struct Options {
+        template <typename Archive> void Serialize(Archive *) {}
+    };
 
-  FdcanusbFrameStream(const boost::asio::any_io_executor&, const Options&,
-                      io::AsyncStream*);
-  ~FdcanusbFrameStream() override;
+    FdcanusbFrameStream(const boost::asio::any_io_executor &, const Options &, io::AsyncStream *);
+    ~FdcanusbFrameStream() override;
 
-  Properties properties() const override;
+    Properties properties() const override;
 
-  void AsyncStart(io::ErrorCallback);
+    void AsyncStart(io::ErrorCallback);
 
-  void AsyncWrite(const Frame*, io::ErrorCallback) override;
+    void AsyncWrite(const Frame *, io::ErrorCallback) override;
 
-  void AsyncWriteMultiple(const std::vector<const Frame*>&,
-                          io::ErrorCallback) override;
+    void AsyncWriteMultiple(const std::vector<const Frame *> &, io::ErrorCallback) override;
 
-  void AsyncRead(Frame*, boost::posix_time::time_duration timeout,
-                 io::ErrorCallback callback) override;
+    void AsyncRead(Frame *, boost::posix_time::time_duration timeout, io::ErrorCallback callback) override;
 
-  void cancel() override;
+    void cancel() override;
 
-  bool read_data_queued() const override;
+    bool read_data_queued() const override;
 
-  boost::asio::any_io_executor get_executor() const override;
+    boost::asio::any_io_executor get_executor() const override;
 
- private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 }

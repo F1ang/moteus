@@ -19,23 +19,26 @@
 #include <sstream>
 #include <string>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-inline std::string CollapseWhitespace(const std::string& str) {
-  std::ostringstream ostr;
-  bool was_whitespace = true;
-  for (char c : str) {
-    // std::isspace is UB for char arguments outside 0..UCHAR_MAX (i.e.
-    // negative values when char is signed) -- the C library expects
-    // either an unsigned char value or EOF. Cast first.
-    const bool is_ws = std::isspace(static_cast<unsigned char>(c));
-    if (!was_whitespace || !is_ws) {
-      ostr.put(c);
+inline std::string CollapseWhitespace(const std::string &str)
+{
+    std::ostringstream ostr;
+    bool was_whitespace = true;
+    for (char c : str) {
+        // std::isspace is UB for char arguments outside 0..UCHAR_MAX (i.e.
+        // negative values when char is signed) -- the C library expects
+        // either an unsigned char value or EOF. Cast first.
+        const bool is_ws = std::isspace(static_cast<unsigned char>(c));
+        if (!was_whitespace || !is_ws) {
+            ostr.put(c);
+        }
+        was_whitespace = is_ws;
     }
-    was_whitespace = is_ws;
-  }
-  return ostr.str();
+    return ostr.str();
 }
 
 }

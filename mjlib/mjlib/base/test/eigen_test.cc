@@ -20,14 +20,15 @@
 
 using namespace mjlib;
 
-BOOST_AUTO_TEST_CASE(BasicEigenVisit) {
-  Eigen::Matrix3d matrix;
-  matrix(0, 0) = 1;
-  matrix(0, 1) = 2;
-  matrix(0, 2) = 3;
-  matrix(2, 2) = 9;
-  const auto actual = base::Json5WriteArchive::Write(matrix);
-  const std::string expected = R"XXX([
+BOOST_AUTO_TEST_CASE(BasicEigenVisit)
+{
+    Eigen::Matrix3d matrix;
+    matrix(0, 0) = 1;
+    matrix(0, 1) = 2;
+    matrix(0, 2) = 3;
+    matrix(2, 2) = 9;
+    const auto actual = base::Json5WriteArchive::Write(matrix);
+    const std::string expected = R"XXX([
     [
     1,
     0,
@@ -44,43 +45,46 @@ BOOST_AUTO_TEST_CASE(BasicEigenVisit) {
     9
   ]
   ])XXX";
-  BOOST_TEST(actual == expected);
+    BOOST_TEST(actual == expected);
 }
 
-BOOST_AUTO_TEST_CASE(EigenVectorVisit) {
-  Eigen::Vector3d vector;
-  vector(0) = 2;
-  vector(1) = 5;
-  vector(2) = 6;
-  const auto actual = base::Json5WriteArchive::Write(vector);
-  const std::string expected = R"XXX([
+BOOST_AUTO_TEST_CASE(EigenVectorVisit)
+{
+    Eigen::Vector3d vector;
+    vector(0) = 2;
+    vector(1) = 5;
+    vector(2) = 6;
+    const auto actual = base::Json5WriteArchive::Write(vector);
+    const std::string expected = R"XXX([
     2,
     5,
     6
   ])XXX";
-  BOOST_TEST(actual == expected);
+    BOOST_TEST(actual == expected);
 }
 
-namespace {
+namespace
+{
 struct StructWithEigen {
-  Eigen::Vector3d vector;
+    Eigen::Vector3d vector;
 
-  template <typename Archive>
-  void Serialize(Archive* a) {
-    a->Visit(MJ_NVP(vector));
-  }
+    template <typename Archive> void Serialize(Archive *a)
+    {
+        a->Visit(MJ_NVP(vector));
+    }
 };
 }
 
-BOOST_AUTO_TEST_CASE(EigenStruct) {
-  StructWithEigen test;
-  const auto actual = base::Json5WriteArchive::Write(test);
-  const std::string expected = R"XXX({
+BOOST_AUTO_TEST_CASE(EigenStruct)
+{
+    StructWithEigen test;
+    const auto actual = base::Json5WriteArchive::Write(test);
+    const std::string expected = R"XXX({
     "vector" : [
       0,
       0,
       0
     ]
   })XXX";
-  BOOST_TEST(actual == expected);
+    BOOST_TEST(actual == expected);
 }

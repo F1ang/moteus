@@ -22,53 +22,50 @@
 #include "mjlib/io/async_stream.h"
 #include "mjlib/multiplex/register.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
-class AsioClient {
- public:
-  virtual ~AsioClient() {};
+class AsioClient
+{
+public:
+    virtual ~AsioClient(){};
 
-  struct IdRequest {
-    uint8_t id = 0;
-    RegisterRequest request;
-  };
+    struct IdRequest {
+        uint8_t id = 0;
+        RegisterRequest request;
+    };
 
-  using Request = std::vector<IdRequest>;
+    using Request = std::vector<IdRequest>;
 
-  struct IdRegisterValue {
-    uint8_t id = 0;
-    Format::Register reg;
-    Format::ReadResult value;
-  };
+    struct IdRegisterValue {
+        uint8_t id = 0;
+        Format::Register reg;
+        Format::ReadResult value;
+    };
 
-  using Reply = std::vector<IdRegisterValue>;
+    using Reply = std::vector<IdRegisterValue>;
 
-  /// Make a register request.  The handler will always be
-  /// invoked.  If a reply was requested, it will only be invoked on
-  /// error or the reply.  If no reply was requested, it will be
-  /// invoked once the write has been completed.
-  ///
-  /// Both @p request and @p reply must remain valid until the
-  /// callback is invoked.
-  virtual void AsyncTransmit(const Request* request,
-                             Reply* reply,
-                             io::ErrorCallback) = 0;
+    /// Make a register request.  The handler will always be
+    /// invoked.  If a reply was requested, it will only be invoked on
+    /// error or the reply.  If no reply was requested, it will be
+    /// invoked once the write has been completed.
+    ///
+    /// Both @p request and @p reply must remain valid until the
+    /// callback is invoked.
+    virtual void AsyncTransmit(const Request *request, Reply *reply, io::ErrorCallback) = 0;
 
-  struct TunnelOptions {
-    // Poll this often for data to be received.
-    boost::posix_time::time_duration poll_rate =
-        boost::posix_time::milliseconds(10);
+    struct TunnelOptions {
+        // Poll this often for data to be received.
+        boost::posix_time::time_duration poll_rate = boost::posix_time::milliseconds(10);
 
-    TunnelOptions() {}
-  };
+        TunnelOptions() {}
+    };
 
-  /// Allocate a tunnel which can be used to send and receive serial
-  /// stream data.
-  virtual io::SharedStream MakeTunnel(
-      uint8_t id,
-      uint32_t channel,
-      const TunnelOptions& options = TunnelOptions()) = 0;
+    /// Allocate a tunnel which can be used to send and receive serial
+    /// stream data.
+    virtual io::SharedStream MakeTunnel(uint8_t id, uint32_t channel, const TunnelOptions &options = TunnelOptions()) = 0;
 };
 
 }

@@ -16,13 +16,16 @@
 
 #include <boost/crc.hpp>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-uint32_t CalculateCrc(const std::string_view& data) {
-  boost::crc_32_type crc;
-  crc.process_bytes(data.data(), data.size());
-  return crc.checksum();
+uint32_t CalculateCrc(const std::string_view &data)
+{
+    boost::crc_32_type crc;
+    crc.process_bytes(data.data(), data.size());
+    return crc.checksum();
 }
 
 }

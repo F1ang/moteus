@@ -18,36 +18,38 @@
 
 using mjlib::io::StreambufReadStream;
 
-BOOST_AUTO_TEST_CASE(BufferReadStreamEmptyTest) {
-  boost::asio::streambuf streambuf;
-  StreambufReadStream dut{&streambuf};
-  BOOST_TEST(dut.remaining() == 0);
-  BOOST_TEST(dut.offset() == 0);
+BOOST_AUTO_TEST_CASE(BufferReadStreamEmptyTest)
+{
+    boost::asio::streambuf streambuf;
+    StreambufReadStream dut{&streambuf};
+    BOOST_TEST(dut.remaining() == 0);
+    BOOST_TEST(dut.offset() == 0);
 
-  dut.ignore(1);
-  BOOST_TEST(dut.gcount() == 0);
-  BOOST_TEST(dut.offset() == 0);
-  BOOST_TEST(dut.remaining() == 0);
+    dut.ignore(1);
+    BOOST_TEST(dut.gcount() == 0);
+    BOOST_TEST(dut.offset() == 0);
+    BOOST_TEST(dut.remaining() == 0);
 }
 
-BOOST_AUTO_TEST_CASE(BufferReadStreamTest) {
-  boost::asio::streambuf streambuf;
-  std::ostream ostr(&streambuf);
-  ostr.write("hello there", 11);
+BOOST_AUTO_TEST_CASE(BufferReadStreamTest)
+{
+    boost::asio::streambuf streambuf;
+    std::ostream ostr(&streambuf);
+    ostr.write("hello there", 11);
 
-  StreambufReadStream dut{&streambuf};
-  BOOST_TEST(dut.remaining() == 11);
-  BOOST_TEST(dut.offset() == 0);
+    StreambufReadStream dut{&streambuf};
+    BOOST_TEST(dut.remaining() == 11);
+    BOOST_TEST(dut.offset() == 0);
 
-  dut.ignore(1);
-  BOOST_TEST(dut.gcount() == 1);
-  BOOST_TEST(dut.offset() == 1);
-  BOOST_TEST(dut.remaining() == 10);
+    dut.ignore(1);
+    BOOST_TEST(dut.gcount() == 1);
+    BOOST_TEST(dut.offset() == 1);
+    BOOST_TEST(dut.remaining() == 10);
 
-  char buf[4] = {};
-  dut.read(buf);
-  BOOST_TEST(dut.gcount() == 4);
-  BOOST_TEST(dut.offset() == 5);
-  BOOST_TEST(dut.remaining() == 6);
-  BOOST_TEST(std::string(buf, 4) == "ello");
+    char buf[4] = {};
+    dut.read(buf);
+    BOOST_TEST(dut.gcount() == 4);
+    BOOST_TEST(dut.offset() == 5);
+    BOOST_TEST(dut.remaining() == 6);
+    BOOST_TEST(std::string(buf, 4) == "ello");
 }

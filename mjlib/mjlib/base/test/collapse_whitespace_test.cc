@@ -18,22 +18,23 @@
 
 namespace base = mjlib::base;
 
-BOOST_AUTO_TEST_CASE(CollapseWhitespaceBasic) {
-  BOOST_TEST(base::CollapseWhitespace("") == "");
-  BOOST_TEST(base::CollapseWhitespace("foo") == "foo");
-  BOOST_TEST(base::CollapseWhitespace("foo bar") == "foo bar");
-  // Internal runs collapse to a single whitespace character (the
-  // first of the run).
-  BOOST_TEST(base::CollapseWhitespace("foo  bar") == "foo bar");
-  BOOST_TEST(base::CollapseWhitespace("foo\t\tbar") == "foo\tbar");
-  // Leading whitespace is dropped; the first whitespace character of
-  // a trailing run is preserved.
-  BOOST_TEST(base::CollapseWhitespace("  foo bar") == "foo bar");
-  BOOST_TEST(base::CollapseWhitespace("foo bar  ") == "foo bar ");
+BOOST_AUTO_TEST_CASE(CollapseWhitespaceBasic)
+{
+    BOOST_TEST(base::CollapseWhitespace("") == "");
+    BOOST_TEST(base::CollapseWhitespace("foo") == "foo");
+    BOOST_TEST(base::CollapseWhitespace("foo bar") == "foo bar");
+    // Internal runs collapse to a single whitespace character (the
+    // first of the run).
+    BOOST_TEST(base::CollapseWhitespace("foo  bar") == "foo bar");
+    BOOST_TEST(base::CollapseWhitespace("foo\t\tbar") == "foo\tbar");
+    // Leading whitespace is dropped; the first whitespace character of
+    // a trailing run is preserved.
+    BOOST_TEST(base::CollapseWhitespace("  foo bar") == "foo bar");
+    BOOST_TEST(base::CollapseWhitespace("foo bar  ") == "foo bar ");
 
-  // Non-ASCII (high-bit) bytes must pass through unchanged. char is
-  // signed on most platforms, so calling std::isspace with these
-  // bytes without first casting to unsigned char is undefined.
-  BOOST_TEST(base::CollapseWhitespace("\xc3\xa9") == "\xc3\xa9");      // "é"
-  BOOST_TEST(base::CollapseWhitespace("a\xc3\xa9 b") == "a\xc3\xa9 b");
+    // Non-ASCII (high-bit) bytes must pass through unchanged. char is
+    // signed on most platforms, so calling std::isspace with these
+    // bytes without first casting to unsigned char is undefined.
+    BOOST_TEST(base::CollapseWhitespace("\xc3\xa9") == "\xc3\xa9"); // "é"
+    BOOST_TEST(base::CollapseWhitespace("a\xc3\xa9 b") == "a\xc3\xa9 b");
 }

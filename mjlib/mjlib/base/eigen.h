@@ -27,37 +27,32 @@
 /// Row or column vectors are serialized as a flat array.  Everything
 /// else gets a 2-d array in column major order.
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-template <typename Scalar, int RowsAtCompileTime, int ColsAtCompileTime,
-          int Options>
-struct ExternalSerializer<
-  Eigen::Matrix<Scalar, RowsAtCompileTime, ColsAtCompileTime, Options>> {
-  using Matrix =
-      Eigen::Matrix<Scalar, RowsAtCompileTime, ColsAtCompileTime, Options>;
+template <typename Scalar, int RowsAtCompileTime, int ColsAtCompileTime, int Options>
+struct ExternalSerializer<Eigen::Matrix<Scalar, RowsAtCompileTime, ColsAtCompileTime, Options>> {
+    using Matrix = Eigen::Matrix<Scalar, RowsAtCompileTime, ColsAtCompileTime, Options>;
 
-  template <typename PairReceiver>
-  void Serialize(Matrix* matrix, PairReceiver receiver) {
-    // We don't support row-major yet.
-    static_assert(Options == 0);
+    template <typename PairReceiver> void Serialize(Matrix *matrix, PairReceiver receiver)
+    {
+        // We don't support row-major yet.
+        static_assert(Options == 0);
 
-    if (RowsAtCompileTime == 1 || ColsAtCompileTime == 1) {
-      using EquivalentArray =
-          std::array<Scalar, std::max(RowsAtCompileTime, ColsAtCompileTime)>;
-      EquivalentArray& data =
-          *reinterpret_cast<EquivalentArray*>(matrix->data());
+        if (RowsAtCompileTime == 1 || ColsAtCompileTime == 1) {
+            using EquivalentArray = std::array<Scalar, std::max(RowsAtCompileTime, ColsAtCompileTime)>;
+            EquivalentArray &data = *reinterpret_cast<EquivalentArray *>(matrix->data());
 
-      receiver(MJ_NVP(data));
-    } else {
-      using EquivalentArray =
-          std::array<std::array<Scalar, RowsAtCompileTime>, ColsAtCompileTime>;
-      EquivalentArray& data =
-          *reinterpret_cast<EquivalentArray*>(matrix->data());
+            receiver(MJ_NVP(data));
+        } else {
+            using EquivalentArray = std::array<std::array<Scalar, RowsAtCompileTime>, ColsAtCompileTime>;
+            EquivalentArray &data = *reinterpret_cast<EquivalentArray *>(matrix->data());
 
-      receiver(MJ_NVP(data));
+            receiver(MJ_NVP(data));
+        }
     }
-  }
 };
 
 }

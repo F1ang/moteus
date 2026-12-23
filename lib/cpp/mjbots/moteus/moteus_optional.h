@@ -16,47 +16,85 @@
 
 #include <new>
 
-namespace mjbots {
-namespace moteus {
+namespace mjbots
+{
+namespace moteus
+{
 
 // A stripped down optional class for C++11 environments.
-template <typename T>
-class Optional {
- public:
-  Optional() : dummy_(0), engaged_(false) {}
-  Optional(const T& t) : val_(t), engaged_(true) {}
-
-  ~Optional() {
-    if (engaged_) { val_.~T(); }
-  }
-
-  Optional& operator=(const T& val) {
-    if (engaged_) {
-      val_ = val;
-    } else {
-      // val_ is the inactive union member; we must construct a T
-      // there before reading or destroying it.  Plain assignment to
-      // the unconstructed storage is undefined behaviour.
-      ::new (&val_) T(val);
-      engaged_ = true;
+template <typename T> class Optional
+{
+public:
+    Optional()
+        : dummy_(0)
+        , engaged_(false)
+    {
     }
-    return *this;
-  }
+    Optional(const T &t)
+        : val_(t)
+        , engaged_(true)
+    {
+    }
 
-  bool has_value() const { return engaged_; }
+    ~Optional()
+    {
+        if (engaged_) {
+            val_.~T();
+        }
+    }
 
-  T& operator*() noexcept { return val_; }
-  T* operator->() noexcept { return &val_; }
-  const T& operator*() const noexcept { return val_; }
-  const T* operator->() const noexcept { return &val_; }
+    Optional &operator=(const T &val)
+    {
+        if (engaged_) {
+            val_ = val;
+        } else {
+            // val_ is the inactive union member; we must construct a T
+            // there before reading or destroying it.  Plain assignment to
+            // the unconstructed storage is undefined behaviour.
+            ::new (&val_) T(val);
+            engaged_ = true;
+        }
+        return *this;
+    }
 
-  explicit operator bool() const noexcept { return engaged_; }
-  bool operator!() const noexcept { return !engaged_; }
+    bool has_value() const
+    {
+        return engaged_;
+    }
 
- private:
-  union { char dummy_; T val_; };
-  bool engaged_;
+    T &operator*() noexcept
+    {
+        return val_;
+    }
+    T *operator->() noexcept
+    {
+        return &val_;
+    }
+    const T &operator*() const noexcept
+    {
+        return val_;
+    }
+    const T *operator->() const noexcept
+    {
+        return &val_;
+    }
+
+    explicit operator bool() const noexcept
+    {
+        return engaged_;
+    }
+    bool operator!() const noexcept
+    {
+        return !engaged_;
+    }
+
+private:
+    union {
+        char dummy_;
+        T val_;
+    };
+    bool engaged_;
 };
 
-}  // namespace moteus
-}  // namespace mjbots
+} // namespace moteus
+} // namespace mjbots

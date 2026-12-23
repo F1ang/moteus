@@ -16,13 +16,16 @@
 
 #include "mjlib/base/stream.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// A WriteStream that just ignores everything written to it.
-class NullWriteStream : public WriteStream {
- public:
-  void write(const std::string_view&) override {}
+class NullWriteStream : public WriteStream
+{
+public:
+    void write(const std::string_view &) override {}
 };
 
 }

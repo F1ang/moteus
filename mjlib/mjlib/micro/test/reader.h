@@ -22,49 +22,55 @@
 
 #include <boost/test/auto_unit_test.hpp>
 
-namespace mjlib {
-namespace micro {
-namespace test {
+namespace mjlib
+{
+namespace micro
+{
+namespace test
+{
 
-class Reader {
- public:
-  Reader(AsyncReadStream* stream) : stream_(stream) {
-    StartRead();
-  }
-
-  void AllowReads(int count) {
-    allowed_read_count_ = count;
-    MaybeStartRead();
-  }
-
-  void MaybeStartRead() {
-    if ((allowed_read_count_ == -1 || allowed_read_count_ > 0) &&
-        !outstanding_) {
-      StartRead();
+class Reader
+{
+public:
+    Reader(AsyncReadStream *stream)
+        : stream_(stream)
+    {
+        StartRead();
     }
-  }
 
-  void StartRead() {
-    outstanding_ = true;
-    stream_->AsyncReadSome(
-        base::string_span(buffer_, buffer_ + sizeof(buffer_)),
-        [this](error_code ec, std::ptrdiff_t size) {
-          BOOST_TEST(!ec);
-          data_.write(buffer_, size);
-          outstanding_ = false;
-          if (allowed_read_count_ > 0) {
-            allowed_read_count_--;
-          }
+    void AllowReads(int count)
+    {
+        allowed_read_count_ = count;
+        MaybeStartRead();
+    }
 
-          this->MaybeStartRead();
+    void MaybeStartRead()
+    {
+        if ((allowed_read_count_ == -1 || allowed_read_count_ > 0) && !outstanding_) {
+            StartRead();
+        }
+    }
+
+    void StartRead()
+    {
+        outstanding_ = true;
+        stream_->AsyncReadSome(base::string_span(buffer_, buffer_ + sizeof(buffer_)), [this](error_code ec, std::ptrdiff_t size) {
+            BOOST_TEST(!ec);
+            data_.write(buffer_, size);
+            outstanding_ = false;
+            if (allowed_read_count_ > 0) {
+                allowed_read_count_--;
+            }
+
+            this->MaybeStartRead();
         });
-  }
+    }
 
-  AsyncReadStream* const stream_;
-  std::ostringstream data_;
-  char buffer_[10] = {};
-  int allowed_read_count_ = -1;
-  bool outstanding_ = false;
+    AsyncReadStream *const stream_;
+    std::ostringstream data_;
+    char buffer_[10] = {};
+    int allowed_read_count_ = -1;
+    bool outstanding_ = false;
 };
 
 }

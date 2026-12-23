@@ -16,54 +16,57 @@
 
 #include "mjlib/base/system_error.h"
 
-namespace {
+namespace
+{
 struct PtyPair {
-  int master = -1;
-  std::string slave_path;
+    int master = -1;
+    std::string slave_path;
 
-  PtyPair() {
-    master = ::posix_openpt(O_RDWR | O_NOCTTY);
-    BOOST_REQUIRE(master >= 0);
-    BOOST_REQUIRE(::grantpt(master) == 0);
-    BOOST_REQUIRE(::unlockpt(master) == 0);
-    slave_path = ::ptsname(master);
-  }
+    PtyPair()
+    {
+        master = ::posix_openpt(O_RDWR | O_NOCTTY);
+        BOOST_REQUIRE(master >= 0);
+        BOOST_REQUIRE(::grantpt(master) == 0);
+        BOOST_REQUIRE(::unlockpt(master) == 0);
+        slave_path = ::ptsname(master);
+    }
 
-  ~PtyPair() {
-    if (master >= 0) ::close(master);
-  }
+    ~PtyPair()
+    {
+        if (master >= 0)
+            ::close(master);
+    }
 };
 }
 
-BOOST_AUTO_TEST_CASE(SerialFactoryInvalidParityDeliversErrorToHandler) {
-  PtyPair pty;
+BOOST_AUTO_TEST_CASE(SerialFactoryInvalidParityDeliversErrorToHandler)
+{
+    PtyPair pty;
 
-  boost::asio::io_context context;
-  mjlib::io::StreamFactory factory{context.get_executor()};
+    boost::asio::io_context context;
+    mjlib::io::StreamFactory factory{context.get_executor()};
 
-  mjlib::io::StreamFactory::Options options;
-  options.type = mjlib::io::StreamFactory::Type::kSerial;
-  options.serial_port = pty.slave_path;
-  options.serial_low_latency = false;  // avoid TIOCSSERIAL on the pty
-  options.serial_parity = "bogus";
+    mjlib::io::StreamFactory::Options options;
+    options.type = mjlib::io::StreamFactory::Type::kSerial;
+    options.serial_port = pty.slave_path;
+    options.serial_low_latency = false; // avoid TIOCSSERIAL on the pty
+    options.serial_parity = "bogus";
 
-  bool handler_called = false;
-  mjlib::base::error_code received_ec;
-  bool caught_exception = false;
+    bool handler_called = false;
+    mjlib::base::error_code received_ec;
+    bool caught_exception = false;
 
-  try {
-    factory.AsyncCreate(
-        options,
-        [&](const mjlib::base::error_code& ec, mjlib::io::SharedStream) {
-          handler_called = true;
-          received_ec = ec;
+    try {
+        factory.AsyncCreate(options, [&](const mjlib::base::error_code &ec, mjlib::io::SharedStream) {
+            handler_called = true;
+            received_ec = ec;
         });
-    context.run();
-  } catch (const std::exception&) {
-    caught_exception = true;
-  }
+        context.run();
+    } catch (const std::exception &) {
+        caught_exception = true;
+    }
 
-  BOOST_TEST(!caught_exception);
-  BOOST_TEST(handler_called);
-  BOOST_TEST(static_cast<bool>(received_ec));
+    BOOST_TEST(!caught_exception);
+    BOOST_TEST(handler_called);
+    BOOST_TEST(static_cast<bool>(received_ec));
 }

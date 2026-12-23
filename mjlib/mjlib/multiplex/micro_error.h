@@ -18,20 +18,23 @@
 
 #include "mjlib/micro/error_code.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
 enum class errc {
-  kPayloadTruncated = 1,
+    kPayloadTruncated = 1,
 };
 
 micro::error_code make_error_code(errc);
 }
 
-namespace micro {
+namespace micro
+{
 
-template <>
-struct is_error_code_enum<mjlib::multiplex::errc> : std::true_type {};
+template <> struct is_error_code_enum<mjlib::multiplex::errc> : std::true_type {
+};
 
 }
 }

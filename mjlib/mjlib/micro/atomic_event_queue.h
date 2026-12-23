@@ -19,90 +19,93 @@
 
 #include "mjlib/base/inplace_function.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-template <size_t Size>
-class AtomicEventQueue {
- public:
-  struct Options {
-    /// If set, then attempts to queue an event when all slots are
-    /// taken will silently discard the event.
-    bool ignore_full = false;
+template <size_t Size> class AtomicEventQueue
+{
+public:
+    struct Options {
+        /// If set, then attempts to queue an event when all slots are
+        /// taken will silently discard the event.
+        bool ignore_full = false;
 
-    Options() {}
-  };
+        Options() {}
+    };
 
-  // This may be called from any thread context.
-  void Queue(const mjlib::base::inplace_function<void()>& function,
-             const Options& options = {}) {
-    for (auto& entry : entries_) {
-      const int current = entry.state.load();
-      if (current == 0) {
-        // We will try to claim this.
-        const int old = entry.state.fetch_or(0x01);
-        if (old != 0) {
-          // Someone else got to it first.
-          continue;
+    // This may be called from any thread context.
+    void Queue(const mjlib::base::inplace_function<void()> &function, const Options &options = {})
+    {
+        for (auto &entry : entries_) {
+            const int current = entry.state.load();
+            if (current == 0) {
+                // We will try to claim this.
+                const int old = entry.state.fetch_or(0x01);
+                if (old != 0) {
+                    // Someone else got to it first.
+                    continue;
+                }
+
+                entry.function = function;
+
+                const int should_be_1 = entry.state.fetch_or(0x02);
+                MJ_ASSERT(should_be_1 == 1);
+
+                count_++;
+                return;
+            }
         }
 
-        entry.function = function;
-
-        const int should_be_1 = entry.state.fetch_or(0x02);
-        MJ_ASSERT(should_be_1 == 1);
-
-        count_++;
-        return;
-      }
+        if (!options.ignore_full) {
+            // We must have been all full.
+            MJ_ASSERT(false);
+        }
     }
 
-    if (!options.ignore_full) {
-      // We must have been all full.
-      MJ_ASSERT(false);
+    // Run any queued events.  This may be called from only a single
+    // thread context.
+    void Poll()
+    {
+        for (auto &entry : entries_) {
+            if (count_.load() == 0) {
+                return;
+            }
+
+            const int current = entry.state.load();
+            if (current == 0x03) {
+                const int should_be_three = entry.state.fetch_or(0x04);
+                // There should only be one poller at a time.
+                MJ_ASSERT(should_be_three == 0x03);
+
+                auto copy = entry.function;
+                entry.function = {};
+
+                const int should_be_7 = entry.state.fetch_and(0);
+                MJ_ASSERT(should_be_7 == 0x07);
+
+                copy();
+
+                count_--;
+            } else if (current == 0x07) {
+                // Since we should only have a single poller, this shouldn't
+                // happen.
+                MJ_ASSERT(false);
+            }
+        }
     }
-  }
 
-  // Run any queued events.  This may be called from only a single
-  // thread context.
-  void Poll() {
-    for (auto& entry: entries_) {
-      if (count_.load() == 0) {
-        return;
-      }
+private:
+    struct Entry {
+        std::atomic<int> state = 0;
+        mjlib::base::inplace_function<void()> function;
+    };
+    std::array<Entry, Size> entries_;
 
-      const int current = entry.state.load();
-      if (current == 0x03) {
-        const int should_be_three = entry.state.fetch_or(0x04);
-        // There should only be one poller at a time.
-        MJ_ASSERT(should_be_three == 0x03);
-
-        auto copy = entry.function;
-        entry.function = {};
-
-        const int should_be_7 = entry.state.fetch_and(0);
-        MJ_ASSERT(should_be_7 == 0x07);
-
-        copy();
-
-        count_--;
-      } else if (current == 0x07) {
-        // Since we should only have a single poller, this shouldn't
-        // happen.
-        MJ_ASSERT(false);
-      }
-    }
-  }
-
- private:
-  struct Entry {
-    std::atomic<int> state = 0;
-    mjlib::base::inplace_function<void()> function;
-  };
-  std::array<Entry, Size> entries_;
-
-  // The total number of set entries.  This is used as an optimization
-  // for polling.
-  std::atomic<int> count_ = 0;
+    // The total number of set entries.  This is used as an optimization
+    // for polling.
+    std::atomic<int> count_ = 0;
 };
 
 }

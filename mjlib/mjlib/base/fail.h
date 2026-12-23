@@ -16,19 +16,21 @@
 
 #include <string>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 class error_code;
 
 /// Terminate the program.
-void AssertNotReached() __attribute__ ((noreturn));
+void AssertNotReached() __attribute__((noreturn));
 
 /// Terminate the program and display a backtrace.
-void Fail(const std::string& message) __attribute__ ((noreturn));
+void Fail(const std::string &message) __attribute__((noreturn));
 
 /// Terminate a program if the given error code is set.
-void FailIf(const error_code&);
+void FailIf(const error_code &);
 
 /// Terminate the program if @p terminate is true, formatting the
 /// current errno as part of the message.

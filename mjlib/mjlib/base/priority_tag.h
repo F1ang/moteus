@@ -16,8 +16,10 @@
 
 #include <cstdlib>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// This class template can be used to rank multiple overloads.
 ///
@@ -29,8 +31,10 @@ namespace base {
 /// Then it can be called like:
 ///
 ///   MyFunction(0, 1, PriorityTag<1>());
-template <size_t I> struct PriorityTag : PriorityTag<I-1> {};
-template <> struct PriorityTag<0> {};
+template <size_t I> struct PriorityTag : PriorityTag<I - 1> {
+};
+template <> struct PriorityTag<0> {
+};
 
 }
 }

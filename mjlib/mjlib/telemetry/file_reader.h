@@ -22,109 +22,116 @@
 #include "mjlib/telemetry/binary_schema_parser.h"
 #include "mjlib/telemetry/format.h"
 
-namespace mjlib {
-namespace telemetry {
+namespace mjlib
+{
+namespace telemetry
+{
 
 /// Read log files with a format as described in README.md
-class FileReader {
- private:
-  class Impl;
- public:
-  struct Options {
-    bool verify_checksums = true;
+class FileReader
+{
+private:
+    class Impl;
 
-    Options() {}
-  };
+public:
+    struct Options {
+        bool verify_checksums = true;
 
-  FileReader(std::string_view filename, const Options& options = {});
-  ~FileReader();
+        Options() {}
+    };
 
-  using Identifier = uint64_t;
+    FileReader(std::string_view filename, const Options &options = {});
+    ~FileReader();
 
-  /// An opaque token used to refer to positions in the log file.
-  using Index = int64_t;
+    using Identifier = uint64_t;
 
-  struct Record {
-    /// An arbitrary identifier.  Should typically not be used by
-    /// clients.
-    Identifier identifier = {};
+    /// An opaque token used to refer to positions in the log file.
+    using Index = int64_t;
 
-    std::string name;
-    std::string raw_schema;
-    std::unique_ptr<BinarySchemaParser> schema;
+    struct Record {
+        /// An arbitrary identifier.  Should typically not be used by
+        /// clients.
+        Identifier identifier = {};
 
-    /// The flags as set in the log, corresponding to
-    /// Format::BlockSchemaFlags
-    uint64_t flags = {};
-  };
+        std::string name;
+        std::string raw_schema;
+        std::unique_ptr<BinarySchemaParser> schema;
 
-  const Record* record(std::string_view);
-  std::vector<const Record*> records();
+        /// The flags as set in the log, corresponding to
+        /// Format::BlockSchemaFlags
+        uint64_t flags = {};
+    };
 
-  bool has_index() const;
+    const Record *record(std::string_view);
+    std::vector<const Record *> records();
 
-  Index final_item();
+    bool has_index() const;
 
-  /// The most recent index for all known records.  If no instance
-  /// exists at or prior to the given timestamp, that entry is
-  /// absent.
-  using SeekResult = std::map<const Record*, Index>;
+    Index final_item();
 
-  /// Find the most recent records that are equal to or before given
-  /// timestamp.
-  SeekResult Seek(boost::posix_time::ptime timestamp);
+    /// The most recent index for all known records.  If no instance
+    /// exists at or prior to the given timestamp, that entry is
+    /// absent.
+    using SeekResult = std::map<const Record *, Index>;
 
-  struct ItemsOptions {
-    std::vector<std::string> records;
-    Index start = -1;
-    Index end = -1;
+    /// Find the most recent records that are equal to or before given
+    /// timestamp.
+    SeekResult Seek(boost::posix_time::ptime timestamp);
 
-    ItemsOptions() {}
-  };
+    struct ItemsOptions {
+        std::vector<std::string> records;
+        Index start = -1;
+        Index end = -1;
 
-  struct Item {
-    Index index = {};
+        ItemsOptions() {}
+    };
 
-    boost::posix_time::ptime timestamp;
-    std::string data;
+    struct Item {
+        Index index = {};
 
-    // Format::BlockDataFlags
-    uint64_t flags = {};
-    const Record* record = nullptr;
-  };
+        boost::posix_time::ptime timestamp;
+        std::string data;
 
-  struct ItemRangeContext;
+        // Format::BlockDataFlags
+        uint64_t flags = {};
+        const Record *record = nullptr;
+    };
 
-  struct ItemIterator {
-    ItemIterator(std::shared_ptr<ItemRangeContext> context,
-                 Index index)
-        : context_(context),
-          index_(index) {}
+    struct ItemRangeContext;
 
-    Item operator*();
-    ItemIterator& operator++();
-    bool operator!=(const ItemIterator&) const;
+    struct ItemIterator {
+        ItemIterator(std::shared_ptr<ItemRangeContext> context, Index index)
+            : context_(context)
+            , index_(index)
+        {
+        }
 
-   private:
-    std::shared_ptr<ItemRangeContext> context_ = nullptr;
-    Index index_ = -1;
-  };
+        Item operator*();
+        ItemIterator &operator++();
+        bool operator!=(const ItemIterator &) const;
 
-  struct ItemRange {
-    ItemRange(std::shared_ptr<ItemRangeContext> context)
-        : context_(context) {}
+    private:
+        std::shared_ptr<ItemRangeContext> context_ = nullptr;
+        Index index_ = -1;
+    };
 
-    ItemIterator begin();
-    ItemIterator end();
+    struct ItemRange {
+        ItemRange(std::shared_ptr<ItemRangeContext> context)
+            : context_(context)
+        {
+        }
 
-   private:
-    std::shared_ptr<ItemRangeContext> context_;
-  };
+        ItemIterator begin();
+        ItemIterator end();
 
-  ItemRange items(const ItemsOptions& = {});
+    private:
+        std::shared_ptr<ItemRangeContext> context_;
+    };
 
- private:
-  std::unique_ptr<Impl> impl_;
+    ItemRange items(const ItemsOptions & = {});
+
+private:
+    std::unique_ptr<Impl> impl_;
 };
 
 }

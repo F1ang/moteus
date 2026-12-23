@@ -16,33 +16,37 @@
 
 #include "mjlib/micro/async_stream.h"
 
-namespace mjlib {
-namespace micro {
-namespace test {
+namespace mjlib
+{
+namespace micro
+{
+namespace test
+{
 
-class DutStream : public AsyncStream {
- public:
-  void AsyncReadSome(const base::string_span& data,
-                     const SizeCallback& cbk) override {
-    read_data_ = data;
-    read_cbk_ = cbk;
-    read_count_++;
-  }
+class DutStream : public AsyncStream
+{
+public:
+    void AsyncReadSome(const base::string_span &data, const SizeCallback &cbk) override
+    {
+        read_data_ = data;
+        read_cbk_ = cbk;
+        read_count_++;
+    }
 
-  void AsyncWriteSome(const std::string_view& data,
-                      const SizeCallback& cbk) override {
-    write_data_ = data;
-    write_cbk_ = cbk;
-    write_count_++;
-  }
+    void AsyncWriteSome(const std::string_view &data, const SizeCallback &cbk) override
+    {
+        write_data_ = data;
+        write_cbk_ = cbk;
+        write_count_++;
+    }
 
-  base::string_span read_data_;
-  SizeCallback read_cbk_;
-  int read_count_ = 0;
+    base::string_span read_data_;
+    SizeCallback read_cbk_;
+    int read_count_ = 0;
 
-  std::string_view write_data_;
-  SizeCallback write_cbk_;
-  int write_count_ = 0;
+    std::string_view write_data_;
+    SizeCallback write_cbk_;
+    int write_count_ = 0;
 };
 
 }

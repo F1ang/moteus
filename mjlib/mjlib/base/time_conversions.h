@@ -28,15 +28,16 @@
 /// ptime::pos_infin          nm<double>::infinity()       nm<int64_t>::max()
 /// ptime::not_a_date_time    nm<double>::signaling_NaN()  nm<int64_t>::min() + 1
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 boost::posix_time::time_duration ConvertSecondsToDuration(double time_s);
 boost::posix_time::time_duration ConvertMicrosecondsToDuration(int64_t);
 
 double ConvertDurationToSeconds(boost::posix_time::time_duration);
 int64_t ConvertDurationToMicroseconds(boost::posix_time::time_duration);
-
 
 boost::posix_time::ptime ConvertEpochSecondsToPtime(double time_s);
 boost::posix_time::ptime ConvertEpochMicrosecondsToPtime(int64_t);

@@ -16,25 +16,30 @@
 
 #include <fmt/format.h>
 
-namespace mjlib {
-namespace telemetry {
-namespace test {
+namespace mjlib
+{
+namespace telemetry
+{
+namespace test
+{
 
-template <typename T>
-inline std::string Hexify(const T& value) {
-  std::string result;
-  size_t count = 0;
-  for (const auto& item : value) {
-    result += fmt::format("{:02x}", static_cast<uint8_t>(item));
-    count++;
-    if ((count % 4) == 0) { result += " "; }
-  }
-  return result;
+template <typename T> inline std::string Hexify(const T &value)
+{
+    std::string result;
+    size_t count = 0;
+    for (const auto &item : value) {
+        result += fmt::format("{:02x}", static_cast<uint8_t>(item));
+        count++;
+        if ((count % 4) == 0) {
+            result += " ";
+        }
+    }
+    return result;
 }
 
-template <typename T1, typename T2>
-void Compare(const T1& lhs, const T2& rhs) {
-  BOOST_TEST(Hexify(lhs) == Hexify(rhs));
+template <typename T1, typename T2> void Compare(const T1 &lhs, const T2 &rhs)
+{
+    BOOST_TEST(Hexify(lhs) == Hexify(rhs));
 }
 
 }

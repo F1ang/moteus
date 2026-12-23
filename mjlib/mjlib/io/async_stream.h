@@ -21,40 +21,44 @@
 
 #include "mjlib/io/async_types.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
-class AsyncReadStream : boost::noncopyable {
- public:
-  using executor_type = boost::asio::any_io_executor;
+class AsyncReadStream : boost::noncopyable
+{
+public:
+    using executor_type = boost::asio::any_io_executor;
 
-  virtual ~AsyncReadStream() {}
+    virtual ~AsyncReadStream() {}
 
-  virtual void async_read_some(MutableBufferSequence, ReadHandler) = 0;
+    virtual void async_read_some(MutableBufferSequence, ReadHandler) = 0;
 };
 
-class AsyncWriteStream : boost::noncopyable {
- public:
-  using executor_type = boost::asio::any_io_executor;
+class AsyncWriteStream : boost::noncopyable
+{
+public:
+    using executor_type = boost::asio::any_io_executor;
 
-  virtual ~AsyncWriteStream() {}
+    virtual ~AsyncWriteStream() {}
 
-  virtual void async_write_some(ConstBufferSequence, WriteHandler) = 0;
+    virtual void async_write_some(ConstBufferSequence, WriteHandler) = 0;
 };
 
-class AsyncStream : public AsyncReadStream, public AsyncWriteStream {
- public:
-  using executor_type = boost::asio::any_io_executor;
+class AsyncStream : public AsyncReadStream, public AsyncWriteStream
+{
+public:
+    using executor_type = boost::asio::any_io_executor;
 
-  ~AsyncStream() override {}
+    ~AsyncStream() override {}
 
-  virtual boost::asio::any_io_executor get_executor() = 0;
-  virtual void cancel() = 0;
+    virtual boost::asio::any_io_executor get_executor() = 0;
+    virtual void cancel() = 0;
 };
 
 using SharedStream = std::shared_ptr<AsyncStream>;
-using StreamHandler = fu2::unique_function<
-  void (const base::error_code&, SharedStream)>;
+using StreamHandler = fu2::unique_function<void(const base::error_code &, SharedStream)>;
 
 }
 }

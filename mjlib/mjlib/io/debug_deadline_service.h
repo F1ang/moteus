@@ -23,139 +23,147 @@
 #include "mjlib/io/async_types.h"
 #include "mjlib/io/timer_selector.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
-class DebugDeadlineService {
- public:
-  static DebugDeadlineService* Install(boost::asio::io_context& context) {
-    auto& timer_selector = boost::asio::use_service<TimerSelector>(context);
-    auto debug_service = std::make_shared<DebugDeadlineService>();
+class DebugDeadlineService
+{
+public:
+    static DebugDeadlineService *Install(boost::asio::io_context &context)
+    {
+        auto &timer_selector = boost::asio::use_service<TimerSelector>(context);
+        auto debug_service = std::make_shared<DebugDeadlineService>();
 
-    timer_selector.Reset([debug_service](TimerBase::executor_type executor) {
-        return std::make_unique<Timer>(debug_service.get(), executor);
-      },
-      [debug_service]() {
-        return debug_service->now();
-      });
-    return debug_service.get();
-  }
-
-  boost::posix_time::ptime now() const {
-    return current_time_;
-  }
-
-  void SetTime(boost::posix_time::ptime new_time) {
-    current_time_ = new_time;
-
-    while (!queue_.empty() && queue_.begin()->first <= current_time_) {
-      auto& entry = queue_.begin()->second;
-      auto& item = *entry.item;
-
-      item.position_ = queue_.end();
-      boost::asio::post(
-          item.executor_,
-          std::bind(std::move(entry.handler), boost::system::error_code()));
-      queue_.erase(queue_.begin());
-    }
-  }
-
- private:
-  class Timer;
-
-  struct Entry {
-    Timer* item = nullptr;
-    io::ErrorCallback handler;
-  };
-
-  typedef std::multimap<boost::posix_time::ptime, Entry> Queue;
-  class Timer : public TimerBase {
-   public:
-    Timer(DebugDeadlineService* debug_service, executor_type executor)
-        : debug_service_(debug_service),
-          executor_(executor),
-          position_(debug_service->queue_.end()) {}
-    ~Timer() override {
-      // Mirror boost::asio::basic_deadline_timer's documented
-      // destructor contract: cancel any outstanding async_wait so its
-      // handler is invoked with operation_aborted, rather than
-      // leaving a dangling Timer* in DebugDeadlineService::queue_
-      // that SetTime would later dereference.
-      boost::system::error_code ec;
-      cancel(ec);
+        timer_selector.Reset([debug_service](TimerBase::executor_type executor) { return std::make_unique<Timer>(debug_service.get(), executor); },
+                             [debug_service]() { return debug_service->now(); });
+        return debug_service.get();
     }
 
-    std::size_t cancel(boost::system::error_code& ec) override {
-      ec = {};
-
-      auto& queue = debug_service_->queue_;
-
-      std::size_t result = 0;
-      if (position_ != queue.end()) {
-        result++;
-        auto& entry = position_->second;
-        MJ_ASSERT(this == entry.item);
-        boost::asio::post(
-            executor_,
-            std::bind(std::move(entry.handler),
-                      boost::asio::error::operation_aborted));
-        queue.erase(position_);
-        position_ = queue.end();
-      }
-      return result;
+    boost::posix_time::ptime now() const
+    {
+        return current_time_;
     }
 
-    std::size_t cancel_one(boost::system::error_code& ec) override {
-      return cancel(ec);
+    void SetTime(boost::posix_time::ptime new_time)
+    {
+        current_time_ = new_time;
+
+        while (!queue_.empty() && queue_.begin()->first <= current_time_) {
+            auto &entry = queue_.begin()->second;
+            auto &item = *entry.item;
+
+            item.position_ = queue_.end();
+            boost::asio::post(item.executor_, std::bind(std::move(entry.handler), boost::system::error_code()));
+            queue_.erase(queue_.begin());
+        }
     }
 
-    boost::posix_time::ptime expires_at() const override {
-      return timestamp_;
-    }
+private:
+    class Timer;
 
-    std::size_t expires_at(const time_type& timestamp,
-                           boost::system::error_code& ec) override {
-      std::size_t result = cancel(ec);
-      if (ec) { return result; }
+    struct Entry {
+        Timer *item = nullptr;
+        io::ErrorCallback handler;
+    };
 
-      timestamp_ = timestamp;
-      return result;
-    }
+    typedef std::multimap<boost::posix_time::ptime, Entry> Queue;
+    class Timer : public TimerBase
+    {
+    public:
+        Timer(DebugDeadlineService *debug_service, executor_type executor)
+            : debug_service_(debug_service)
+            , executor_(executor)
+            , position_(debug_service->queue_.end())
+        {
+        }
+        ~Timer() override
+        {
+            // Mirror boost::asio::basic_deadline_timer's documented
+            // destructor contract: cancel any outstanding async_wait so its
+            // handler is invoked with operation_aborted, rather than
+            // leaving a dangling Timer* in DebugDeadlineService::queue_
+            // that SetTime would later dereference.
+            boost::system::error_code ec;
+            cancel(ec);
+        }
 
-    boost::posix_time::time_duration expires_from_now() const override {
-      return timestamp_ - debug_service_->now();
-    }
+        std::size_t cancel(boost::system::error_code &ec) override
+        {
+            ec = {};
 
-    std::size_t expires_from_now(
-        const duration_type& duration,
-        boost::system::error_code& ec) override {
-      return expires_at(debug_service_->now() + duration, ec);
-    }
+            auto &queue = debug_service_->queue_;
 
-    void async_wait(ErrorCallback handler) override {
-      Entry entry;
-      entry.item = this;
-      entry.handler = std::move(handler);
-      position_ = debug_service_->queue_.insert(
-          std::make_pair(timestamp_, std::move(entry)));
-    }
+            std::size_t result = 0;
+            if (position_ != queue.end()) {
+                result++;
+                auto &entry = position_->second;
+                MJ_ASSERT(this == entry.item);
+                boost::asio::post(executor_, std::bind(std::move(entry.handler), boost::asio::error::operation_aborted));
+                queue.erase(position_);
+                position_ = queue.end();
+            }
+            return result;
+        }
 
-    void wait() override {
-      base::Fail("not implemented");
-    }
+        std::size_t cancel_one(boost::system::error_code &ec) override
+        {
+            return cancel(ec);
+        }
 
-    executor_type get_executor() override {
-      return executor_;
-    }
+        boost::posix_time::ptime expires_at() const override
+        {
+            return timestamp_;
+        }
 
-    DebugDeadlineService* const debug_service_;
-    boost::asio::any_io_executor executor_;
-    boost::posix_time::ptime timestamp_;
-    Queue::iterator position_;
-  };
+        std::size_t expires_at(const time_type &timestamp, boost::system::error_code &ec) override
+        {
+            std::size_t result = cancel(ec);
+            if (ec) {
+                return result;
+            }
 
-  boost::posix_time::ptime current_time_;
-  Queue queue_;
+            timestamp_ = timestamp;
+            return result;
+        }
+
+        boost::posix_time::time_duration expires_from_now() const override
+        {
+            return timestamp_ - debug_service_->now();
+        }
+
+        std::size_t expires_from_now(const duration_type &duration, boost::system::error_code &ec) override
+        {
+            return expires_at(debug_service_->now() + duration, ec);
+        }
+
+        void async_wait(ErrorCallback handler) override
+        {
+            Entry entry;
+            entry.item = this;
+            entry.handler = std::move(handler);
+            position_ = debug_service_->queue_.insert(std::make_pair(timestamp_, std::move(entry)));
+        }
+
+        void wait() override
+        {
+            base::Fail("not implemented");
+        }
+
+        executor_type get_executor() override
+        {
+            return executor_;
+        }
+
+        DebugDeadlineService *const debug_service_;
+        boost::asio::any_io_executor executor_;
+        boost::posix_time::ptime timestamp_;
+        Queue::iterator position_;
+    };
+
+    boost::posix_time::ptime current_time_;
+    Queue queue_;
 };
 
 }

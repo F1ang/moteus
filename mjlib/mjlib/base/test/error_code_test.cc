@@ -18,30 +18,33 @@
 
 using mjlib::base::error_code;
 
-BOOST_AUTO_TEST_CASE(DefaultErrorCodeTest) {
-  error_code dut;
-  BOOST_TEST(!dut);
-  BOOST_TEST(dut.message() == "");
-  BOOST_TEST(!dut.boost_error_code());
-  BOOST_TEST(dut == dut);
-  BOOST_TEST(!(dut != dut));
+BOOST_AUTO_TEST_CASE(DefaultErrorCodeTest)
+{
+    error_code dut;
+    BOOST_TEST(!dut);
+    BOOST_TEST(dut.message() == "");
+    BOOST_TEST(!dut.boost_error_code());
+    BOOST_TEST(dut == dut);
+    BOOST_TEST(!(dut != dut));
 
-  dut.Append("message");
-  BOOST_TEST(dut.message() == "message");
+    dut.Append("message");
+    BOOST_TEST(dut.message() == "message");
 }
 
-BOOST_AUTO_TEST_CASE(Append) {
-  auto dut = error_code::einval("");
-  dut.Append("stuff");
-  BOOST_TEST(dut.message() == "generic:22 Invalid argument\nstuff");
+BOOST_AUTO_TEST_CASE(Append)
+{
+    auto dut = error_code::einval("");
+    dut.Append("stuff");
+    BOOST_TEST(dut.message() == "generic:22 Invalid argument\nstuff");
 }
 
-BOOST_AUTO_TEST_CASE(ErrorCodeTest) {
-  auto dut = error_code::einval("failure");
-  BOOST_TEST(!!dut);
-  BOOST_TEST(dut.message() == "generic:22 Invalid argument\nfailure");
-  BOOST_TEST(!!dut.boost_error_code());
+BOOST_AUTO_TEST_CASE(ErrorCodeTest)
+{
+    auto dut = error_code::einval("failure");
+    BOOST_TEST(!!dut);
+    BOOST_TEST(dut.message() == "generic:22 Invalid argument\nfailure");
+    BOOST_TEST(!!dut.boost_error_code());
 
-  dut.Append("message");
-  BOOST_TEST(dut.message() == "generic:22 Invalid argument\nfailure\nmessage");
+    dut.Append("message");
+    BOOST_TEST(dut.message() == "generic:22 Invalid argument\nfailure\nmessage");
 }

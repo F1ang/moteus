@@ -18,37 +18,38 @@
 
 using namespace mjlib::base;
 
-BOOST_AUTO_TEST_CASE(BasicTokenizer) {
-  static constexpr const char* kToTokenize = "stuff that I want to send";
-  static constexpr const char* kDelimeters = " ";
+BOOST_AUTO_TEST_CASE(BasicTokenizer)
+{
+    static constexpr const char *kToTokenize = "stuff that I want to send";
+    static constexpr const char *kDelimeters = " ";
 
-  Tokenizer dut(kToTokenize, kDelimeters);
-  BOOST_TEST(dut.remaining() == std::string_view(kToTokenize));
+    Tokenizer dut(kToTokenize, kDelimeters);
+    BOOST_TEST(dut.remaining() == std::string_view(kToTokenize));
 
-  {
-    const auto first = dut.next();
-    BOOST_TEST(first == std::string_view("stuff"));
-    BOOST_TEST(dut.remaining() == std::string_view("that I want to send"));
-  }
+    {
+        const auto first = dut.next();
+        BOOST_TEST(first == std::string_view("stuff"));
+        BOOST_TEST(dut.remaining() == std::string_view("that I want to send"));
+    }
 
-  {
-    const auto next = dut.next();
-    BOOST_TEST(next == std::string_view("that"));
-    BOOST_TEST(dut.remaining() == std::string_view("I want to send"));
-  }
+    {
+        const auto next = dut.next();
+        BOOST_TEST(next == std::string_view("that"));
+        BOOST_TEST(dut.remaining() == std::string_view("I want to send"));
+    }
 
-  dut.next();
-  dut.next();
-  dut.next();
+    dut.next();
+    dut.next();
+    dut.next();
 
-  {
-    const auto last = dut.next();
-    BOOST_TEST(last == std::string_view("send"));
-    BOOST_TEST(dut.remaining() == std::string_view(""));
-  }
+    {
+        const auto last = dut.next();
+        BOOST_TEST(last == std::string_view("send"));
+        BOOST_TEST(dut.remaining() == std::string_view(""));
+    }
 
-  {
-    const auto past_end = dut.next();
-    BOOST_TEST(past_end == std::string_view());
-  }
+    {
+        const auto past_end = dut.next();
+        BOOST_TEST(past_end == std::string_view());
+    }
 }

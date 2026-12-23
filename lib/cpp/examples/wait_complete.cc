@@ -22,59 +22,52 @@
 
 #include "moteus.h"
 
-int main(int argc, char** argv) {
-  using namespace mjbots;
+int main(int argc, char **argv)
+{
+    using namespace mjbots;
 
-  moteus::Controller::DefaultArgProcess(argc, argv);
+    moteus::Controller::DefaultArgProcess(argc, argv);
 
-  moteus::Controller::Options options;
-  options.id = 1;
+    moteus::Controller::Options options;
+    options.id = 1;
 
-  // Only position and velocity are sent by default when sending
-  // position mode commands.  If you want to send any other fields you
-  // need to specify their resolution.  That can either be done here
-  // in the `Controller::Options` structure, or on a per-command basis
-  // using the format override argument.
-  options.position_format.accel_limit = moteus::kFloat;
+    // Only position and velocity are sent by default when sending
+    // position mode commands.  If you want to send any other fields you
+    // need to specify their resolution.  That can either be done here
+    // in the `Controller::Options` structure, or on a per-command basis
+    // using the format override argument.
+    options.position_format.accel_limit = moteus::kFloat;
 
-  moteus::Controller controller(options);
+    moteus::Controller controller(options);
 
-  // Command a stop to the controller in order to clear any faults.
-  controller.SetStop();
+    // Command a stop to the controller in order to clear any faults.
+    controller.SetStop();
 
-  moteus::PositionMode::Command cmd;
+    moteus::PositionMode::Command cmd;
 
-  auto print = [](auto maybe_result) {
-    if (maybe_result) {
-      const auto r = maybe_result->values;
-      ::printf("%3d p/v/t=(%7.3f,%7.3f,%7.3f)  v/t/f=(%5.1f,%5.1f,%3d)   \r",
-               static_cast<int>(r.mode),
-               r.position,
-               r.velocity,
-               r.torque,
-               r.voltage,
-               r.temperature,
-               r.fault);
-      ::fflush(stdout);
+    auto print = [](auto maybe_result) {
+        if (maybe_result) {
+            const auto r = maybe_result->values;
+            ::printf("%3d p/v/t=(%7.3f,%7.3f,%7.3f)  v/t/f=(%5.1f,%5.1f,%3d)   \r", static_cast<int>(r.mode), r.position, r.velocity, r.torque,
+                     r.voltage, r.temperature, r.fault);
+            ::fflush(stdout);
 
-      if (r.mode == moteus::Mode::kFault ||
-          r.mode == moteus::Mode::kPositionTimeout) {
-        ::printf("\n\nExiting because of fault %d/%d.\n",
-                 static_cast<int>(r.mode), r.fault);
-        std::exit(1);
-      }
+            if (r.mode == moteus::Mode::kFault || r.mode == moteus::Mode::kPositionTimeout) {
+                ::printf("\n\nExiting because of fault %d/%d.\n", static_cast<int>(r.mode), r.fault);
+                std::exit(1);
+            }
+        }
+    };
+
+    while (true) {
+        cmd.position = 0.5;
+        cmd.accel_limit = 2.0;
+
+        print(controller.SetPositionWaitComplete(cmd, 0.01));
+
+        cmd.position = 0.0;
+        print(controller.SetPositionWaitComplete(cmd, 0.01));
     }
-  };
 
-  while (true) {
-    cmd.position = 0.5;
-    cmd.accel_limit = 2.0;
-
-    print(controller.SetPositionWaitComplete(cmd, 0.01));
-
-    cmd.position = 0.0;
-    print(controller.SetPositionWaitComplete(cmd, 0.01));
-  }
-
-  return 0;
+    return 0;
 }

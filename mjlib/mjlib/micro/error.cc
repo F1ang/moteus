@@ -14,28 +14,38 @@
 
 #include "mjlib/micro/error.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-namespace {
+namespace
+{
 struct MicroErrorCategory : error_category {
-  const char* name() const noexcept override { return "mjlib.micro"; }
-  std::string_view message(int condition) const override {
-    switch (static_cast<errc>(condition)) {
-      case errc::kDelimiterNotFound: return "delimiter not found";
+    const char *name() const noexcept override
+    {
+        return "mjlib.micro";
     }
-    return "unknown";
-  }
+    std::string_view message(int condition) const override
+    {
+        switch (static_cast<errc>(condition)) {
+        case errc::kDelimiterNotFound:
+            return "delimiter not found";
+        }
+        return "unknown";
+    }
 };
 
-const error_category& micro_error_category() {
-  static MicroErrorCategory result;
-  return result;
+const error_category &micro_error_category()
+{
+    static MicroErrorCategory result;
+    return result;
 }
 }
 
-error_code make_error_code(errc err) {
-  return error_code(static_cast<int>(err), micro_error_category());
+error_code make_error_code(errc err)
+{
+    return error_code(static_cast<int>(err), micro_error_category());
 }
 
 }

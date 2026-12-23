@@ -146,64 +146,67 @@
 #include <cstdint>
 #include <variant>
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
 struct Format {
-  static constexpr uint16_t kHeader = 0xab54;
-  static constexpr int kHeaderSize = 4;
-  static constexpr int kMaxVaruintSize = 5;
-  static constexpr int kMinVaruintSize = 1;
-  static constexpr int kCrcSize = 2;
-  static constexpr uint8_t kBroadcastId = 0x7f;
+    static constexpr uint16_t kHeader = 0xab54;
+    static constexpr int kHeaderSize = 4;
+    static constexpr int kMaxVaruintSize = 5;
+    static constexpr int kMinVaruintSize = 1;
+    static constexpr int kCrcSize = 2;
+    static constexpr uint8_t kBroadcastId = 0x7f;
 
-  enum class Subframe : uint8_t {
-    // # Register RPC #
-    kWriteBase = 0x00,
-    kWriteInt8 = 0x00,
-    kWriteInt16 = 0x04,
-    kWriteInt32 = 0x08,
-    kWriteFloat = 0x0c,
+    enum class Subframe : uint8_t {
+        // # Register RPC #
+        kWriteBase = 0x00,
+        kWriteInt8 = 0x00,
+        kWriteInt16 = 0x04,
+        kWriteInt32 = 0x08,
+        kWriteFloat = 0x0c,
 
-    kReadBase = 0x10,
-    kReadInt8 = 0x10,
-    kReadInt16 = 0x14,
-    kReadInt32 = 0x18,
-    kReadFloat = 0x1c,
+        kReadBase = 0x10,
+        kReadInt8 = 0x10,
+        kReadInt16 = 0x14,
+        kReadInt32 = 0x18,
+        kReadFloat = 0x1c,
 
-    kReplyBase = 0x20,
-    kReplyInt8 = 0x20,
-    kReplyInt16 = 0x24,
-    kReplyInt32 = 0x28,
-    kReplyFloat = 0x2c,
+        kReplyBase = 0x20,
+        kReplyInt8 = 0x20,
+        kReplyInt16 = 0x24,
+        kReplyInt32 = 0x28,
+        kReplyFloat = 0x2c,
 
-    kWriteError = 0x30,
-    kReadError = 0x31,
+        kWriteError = 0x30,
+        kReadError = 0x31,
 
-    // # Tunneled Stream #
-    kClientToServer = 0x40,
-    kServerToClient = 0x41,
-    kClientPollServer = 0x42,
-    kServerToClientFlow = 0x43,
-    kClientPollServerFlow = 0x44,
+        // # Tunneled Stream #
+        kClientToServer = 0x40,
+        kServerToClient = 0x41,
+        kClientPollServer = 0x42,
+        kServerToClientFlow = 0x43,
+        kClientPollServerFlow = 0x44,
 
-    kNop = 0x50,
-  };
+        kNop = 0x50,
+    };
 
-  using Register = uint32_t;
+    using Register = uint32_t;
 
-  using Value = std::variant<int8_t, int16_t, int32_t, float>;
-  // Either a Value, or an error code.
-  using ReadResult = std::variant<Value, uint32_t>;
+    using Value = std::variant<int8_t, int16_t, int32_t, float>;
+    // Either a Value, or an error code.
+    using ReadResult = std::variant<Value, uint32_t>;
 };
 
-inline int GetVaruintSize(uint32_t value) {
-  int result = 0;
-  do {
-    value >>= 7;
-    result++;
-  } while (value);
-  return result;
+inline int GetVaruintSize(uint32_t value)
+{
+    int result = 0;
+    do {
+        value >>= 7;
+        result++;
+    } while (value);
+    return result;
 }
 
 }

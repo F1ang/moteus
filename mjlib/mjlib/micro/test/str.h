@@ -16,16 +16,18 @@
 
 #include <string_view>
 
-namespace mjlib {
-namespace micro {
-namespace test {
+namespace mjlib
+{
+namespace micro
+{
+namespace test
+{
 
 /// Turn a string literal into a std::string_view, including any
 /// embedded null characters.
-template <typename Array>
-std::string_view str(const Array& array) {
-  return std::string_view(reinterpret_cast<const char*>(array),
-                          sizeof(array) - 1);
+template <typename Array> std::string_view str(const Array &array)
+{
+    return std::string_view(reinterpret_cast<const char *>(array), sizeof(array) - 1);
 }
 
 }

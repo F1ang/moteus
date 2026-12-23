@@ -14,8 +14,10 @@
 
 #include "mjlib/io/timer_selector.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
 boost::asio::execution_context::id TimerSelector::id;
 

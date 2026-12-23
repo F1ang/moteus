@@ -17,11 +17,13 @@
 #include <cstdint>
 #include <string_view>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// Calculate the CRC-32 of the given block of data.
-uint32_t CalculateCrc(const std::string_view&);
+uint32_t CalculateCrc(const std::string_view &);
 
 }
 }

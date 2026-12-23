@@ -22,58 +22,72 @@
 
 #include "mjlib/base/error_code.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
 // Concrete types that model various callbacks, including concepts
 // from boost::asio.
-using VoidCallback = fu2::unique_function<void ()>;
-using ErrorCallback = fu2::unique_function<void (const base::error_code&)>;
-using SizeCallback = fu2::unique_function<void (const base::error_code&, size_t)>;
-using ChainableCallback = fu2::unique_function<void (ErrorCallback)>;
+using VoidCallback = fu2::unique_function<void()>;
+using ErrorCallback = fu2::unique_function<void(const base::error_code &)>;
+using SizeCallback = fu2::unique_function<void(const base::error_code &, size_t)>;
+using ChainableCallback = fu2::unique_function<void(ErrorCallback)>;
 
 using ReadHandler = SizeCallback;
 using WriteHandler = SizeCallback;
 
 // And concrete types that model the various boost::asio buffer
 // types.
-template <typename Buffer>
-class BufferSequence {
- public:
-  typedef Buffer value_type;
-  typedef typename std::vector<value_type>::const_iterator const_iterator;
+template <typename Buffer> class BufferSequence
+{
+public:
+    typedef Buffer value_type;
+    typedef typename std::vector<value_type>::const_iterator const_iterator;
 
-  BufferSequence() {}
+    BufferSequence() {}
 
-  template <typename Sequence>
-  BufferSequence(const Sequence& s)
-      : data_(boost::asio::buffer_sequence_begin(s),
-              boost::asio::buffer_sequence_end(s)) {}
+    template <typename Sequence>
+    BufferSequence(const Sequence &s)
+        : data_(boost::asio::buffer_sequence_begin(s), boost::asio::buffer_sequence_end(s))
+    {
+    }
 
-  const_iterator begin() const { return data_.begin(); }
-  const_iterator end() const { return data_.end(); }
+    const_iterator begin() const
+    {
+        return data_.begin();
+    }
+    const_iterator end() const
+    {
+        return data_.end();
+    }
 
- protected:
-  std::vector<value_type> data_;
+protected:
+    std::vector<value_type> data_;
 };
 
-class MutableBufferSequence
-    : public BufferSequence<boost::asio::mutable_buffer> {
- public:
-  MutableBufferSequence() {}
+class MutableBufferSequence : public BufferSequence<boost::asio::mutable_buffer>
+{
+public:
+    MutableBufferSequence() {}
 
-  template <typename Buffers>
-  MutableBufferSequence(const Buffers& t)
-  : BufferSequence<boost::asio::mutable_buffer>(t) {}
+    template <typename Buffers>
+    MutableBufferSequence(const Buffers &t)
+        : BufferSequence<boost::asio::mutable_buffer>(t)
+    {
+    }
 };
 
-class ConstBufferSequence : public BufferSequence<boost::asio::const_buffer> {
- public:
-  ConstBufferSequence() {}
+class ConstBufferSequence : public BufferSequence<boost::asio::const_buffer>
+{
+public:
+    ConstBufferSequence() {}
 
-  template <typename Buffers>
-  ConstBufferSequence(const Buffers& t)
-  : BufferSequence<boost::asio::const_buffer>(t) {}
+    template <typename Buffers>
+    ConstBufferSequence(const Buffers &t)
+        : BufferSequence<boost::asio::const_buffer>(t)
+    {
+    }
 };
 
 }

@@ -23,42 +23,43 @@
 #include "mjlib/base/visitor.h"
 #include "mjlib/telemetry/format.h"
 
-namespace mjlib {
-namespace telemetry {
-namespace detail {
+namespace mjlib
+{
+namespace telemetry
+{
+namespace detail
+{
 
-template <typename T>
-bool IsContainerTypeMatch(std::vector<T>*, Format::Type type) {
-  return type == Format::Type::kArray;
+template <typename T> bool IsContainerTypeMatch(std::vector<T> *, Format::Type type)
+{
+    return type == Format::Type::kArray;
 }
 
-template <typename T, size_t N>
-bool IsContainerTypeMatch(std::array<T, N>*, Format::Type type) {
-  return type == Format::Type::kFixedArray;
+template <typename T, size_t N> bool IsContainerTypeMatch(std::array<T, N> *, Format::Type type)
+{
+    return type == Format::Type::kFixedArray;
 }
 
-template <typename T>
-bool IsContainerTypeMatch(std::optional<T>*, Format::Type type) {
-  return type == Format::Type::kUnion;
+template <typename T> bool IsContainerTypeMatch(std::optional<T> *, Format::Type type)
+{
+    return type == Format::Type::kUnion;
 }
 
-template <typename T>
-bool IsContainerTypeMatch(std::map<std::string, T>*, Format::Type type) {
-  return type == Format::Type::kMap;
+template <typename T> bool IsContainerTypeMatch(std::map<std::string, T> *, Format::Type type)
+{
+    return type == Format::Type::kMap;
 }
 
-template <typename T>
-bool IsContainerTypeMatch(T*, Format::Type type,
-                          std::enable_if_t<base::IsEnum<T>::value, int> = 0) {
-  return type == Format::Type::kEnum;
+template <typename T> bool IsContainerTypeMatch(T *, Format::Type type, std::enable_if_t<base::IsEnum<T>::value, int> = 0)
+{
+    return type == Format::Type::kEnum;
 }
 
-template <typename T>
-bool IsContainerTypeMatch(T*, Format::Type,
-                          std::enable_if_t<!base::IsEnum<T>::value, int> = 0) {
-  return false;
+template <typename T> bool IsContainerTypeMatch(T *, Format::Type, std::enable_if_t<!base::IsEnum<T>::value, int> = 0)
+{
+    return false;
 }
 
-}  // namespace detail
-}  // namespace telemetry
-}  // namespace mjlib
+} // namespace detail
+} // namespace telemetry
+} // namespace mjlib

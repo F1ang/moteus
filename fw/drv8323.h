@@ -359,7 +359,7 @@ public:
         bool vref_div = true; // reference voltage is VREF / 2 (bi-directional)
         // 低侧参考
         bool ls_ref = false; // false = OCP for low side is measured SHx to SPx
-                             // true = OCP is measured SHx to SNx
+            // true = OCP is measured SHx to SNx
         // 电流检测放大器增益
         uint8_t csa_gain = 20; // 5, 10, 20, 40 are options
         // 禁用 sen

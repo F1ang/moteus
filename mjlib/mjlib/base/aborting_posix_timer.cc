@@ -14,11 +14,12 @@
 
 #include "mjlib/base/aborting_posix_timer.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-std::array<AbortingPosixTimer::Context,
-           AbortingPosixTimer::kMaxTimers> AbortingPosixTimer::contexts_;
+std::array<AbortingPosixTimer::Context, AbortingPosixTimer::kMaxTimers> AbortingPosixTimer::contexts_;
 
 }
 }

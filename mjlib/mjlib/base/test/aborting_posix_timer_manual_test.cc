@@ -20,32 +20,30 @@
 
 namespace po = boost::program_options;
 
-int main(int argc, char** argv) {
-  po::options_description desc;
+int main(int argc, char **argv)
+{
+    po::options_description desc;
 
-  int64_t delay_us = 0;
-  int64_t sleep_us = 0;
+    int64_t delay_us = 0;
+    int64_t sleep_us = 0;
 
-  desc.add_options()
-      ("help,h", "display usage message")
-      ("delay-us", po::value(&delay_us), "make timer delay this much")
-      ("sleep-us", po::value(&sleep_us), "sleep this much")
-      ;
+    desc.add_options()("help,h", "display usage message")("delay-us", po::value(&delay_us),
+                                                          "make timer delay this much")("sleep-us", po::value(&sleep_us), "sleep this much");
 
-  po::variables_map vm;
-  po::store(po::parse_command_line(argc, argv, desc), vm);
-  po::notify(vm);
+    po::variables_map vm;
+    po::store(po::parse_command_line(argc, argv, desc), vm);
+    po::notify(vm);
 
-  if (vm.count("help")) {
-    std::cout << desc;
+    if (vm.count("help")) {
+        std::cout << desc;
+        return 0;
+    }
+
+    mjlib::base::AbortingPosixTimer dut("my test message\n");
+    dut.Start(delay_us * 1000);
+    ::usleep(sleep_us);
+    dut.Stop();
+    ::usleep(sleep_us);
+    std::cout << "Exiting without failure\n";
     return 0;
-  }
-
-  mjlib::base::AbortingPosixTimer dut("my test message\n");
-  dut.Start(delay_us * 1000);
-  ::usleep(sleep_us);
-  dut.Stop();
-  ::usleep(sleep_us);
-  std::cout << "Exiting without failure\n";
-  return 0;
 }

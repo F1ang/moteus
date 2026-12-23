@@ -18,98 +18,140 @@
 
 #include <boost/program_options.hpp>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-namespace detail {
+namespace detail
+{
 
-template <typename NameValuePair>
-class ProgramOptionsArchiveValue : public boost::program_options::value_semantic {
- public:
-  ProgramOptionsArchiveValue(const NameValuePair& nvp) : nvp_(nvp) {}
-  ~ProgramOptionsArchiveValue() override {}
+template <typename NameValuePair> class ProgramOptionsArchiveValue : public boost::program_options::value_semantic
+{
+public:
+    ProgramOptionsArchiveValue(const NameValuePair &nvp)
+        : nvp_(nvp)
+    {
+    }
+    ~ProgramOptionsArchiveValue() override {}
 
-  std::string name() const override { return ""; }
-  unsigned min_tokens() const override { return 1; }
-  unsigned max_tokens() const override { return 1; }
-  bool is_composing() const override { return false; }
-  bool is_required() const override { return false; }
-  void parse(boost::any& value_store,
-             const std::vector<std::string>& new_tokens,
-             bool /* utf8 */) const override {
-    value_store = boost::lexical_cast<
-      typename std::decay<decltype(nvp_.get_value())>::type>(new_tokens.at(0));
-  }
-
-  bool apply_default(boost::any&) const override {
-    return false;
-  }
-
-  void notify(const boost::any& value_store) const override {
-    if (value_store.empty()) { return; }
-    nvp_.set_value(boost::any_cast<decltype(nvp_.get_value())>(value_store));
-  }
-
- private:
-  NameValuePair nvp_;
-};
-
-template <typename NameValuePair, typename NameMapGetter>
-class ProgramOptionsEnumArchiveValue
-    : public boost::program_options::value_semantic {
- public:
-  // The map is std::map<EnumT, const char*>; pull the enum type back
-  // out so notify() can any_cast through it. NameValuePair has no
-  // such typedef, which is why earlier code that reached for
-  // typename NameValuePair::Base failed to compile.
-  using EnumT = std::decay_t<decltype(
-      std::declval<NameMapGetter>()().begin()->first)>;
-
-  ProgramOptionsEnumArchiveValue(const NameValuePair& nvp,
-                                 NameMapGetter mapper)
-      : nvp_(nvp), mapper_(mapper) {}
-  ~ProgramOptionsEnumArchiveValue() override {}
-
-  std::string name() const override { return ""; }
-  unsigned min_tokens() const override { return 1; }
-  unsigned max_tokens() const override { return 1; }
-  bool is_composing() const override { return false; }
-  bool is_required() const override { return false; }
-  void parse(boost::any& value_store,
-             const std::vector<std::string>& new_tokens,
-             bool /* utf8 */) const override {
-    const std::string value = new_tokens.at(0);
-    for (const auto& pair : mapper_()) {
-      if (value == pair.second) {
-        value_store = pair.first;
-        return;
-      }
+    std::string name() const override
+    {
+        return "";
+    }
+    unsigned min_tokens() const override
+    {
+        return 1;
+    }
+    unsigned max_tokens() const override
+    {
+        return 1;
+    }
+    bool is_composing() const override
+    {
+        return false;
+    }
+    bool is_required() const override
+    {
+        return false;
+    }
+    void parse(boost::any &value_store, const std::vector<std::string> &new_tokens, bool /* utf8 */) const override
+    {
+        value_store = boost::lexical_cast<typename std::decay<decltype(nvp_.get_value())>::type>(new_tokens.at(0));
     }
 
-    auto format_enum_types = [&]() {
-      std::string result;
-      for (const auto& pair : mapper_()) {
-        if (!result.empty()) { result += ","; }
-        result += pair.second;
-      }
-      return result;
-    };
-    throw boost::program_options::invalid_option_value(
-        "enum not in set: " + format_enum_types());
-  }
+    bool apply_default(boost::any &) const override
+    {
+        return false;
+    }
 
-  bool apply_default(boost::any&) const override {
-    return false;
-  }
+    void notify(const boost::any &value_store) const override
+    {
+        if (value_store.empty()) {
+            return;
+        }
+        nvp_.set_value(boost::any_cast<decltype(nvp_.get_value())>(value_store));
+    }
 
-  void notify(const boost::any& value_store) const override {
-    if (value_store.empty()) { return; }
-    nvp_.set_value(boost::any_cast<EnumT>(value_store));
-  }
+private:
+    NameValuePair nvp_;
+};
 
- private:
-  NameValuePair nvp_;
-  NameMapGetter mapper_;
+template <typename NameValuePair, typename NameMapGetter> class ProgramOptionsEnumArchiveValue : public boost::program_options::value_semantic
+{
+public:
+    // The map is std::map<EnumT, const char*>; pull the enum type back
+    // out so notify() can any_cast through it. NameValuePair has no
+    // such typedef, which is why earlier code that reached for
+    // typename NameValuePair::Base failed to compile.
+    using EnumT = std::decay_t<decltype(std::declval<NameMapGetter>()().begin()->first)>;
+
+    ProgramOptionsEnumArchiveValue(const NameValuePair &nvp, NameMapGetter mapper)
+        : nvp_(nvp)
+        , mapper_(mapper)
+    {
+    }
+    ~ProgramOptionsEnumArchiveValue() override {}
+
+    std::string name() const override
+    {
+        return "";
+    }
+    unsigned min_tokens() const override
+    {
+        return 1;
+    }
+    unsigned max_tokens() const override
+    {
+        return 1;
+    }
+    bool is_composing() const override
+    {
+        return false;
+    }
+    bool is_required() const override
+    {
+        return false;
+    }
+    void parse(boost::any &value_store, const std::vector<std::string> &new_tokens, bool /* utf8 */) const override
+    {
+        const std::string value = new_tokens.at(0);
+        for (const auto &pair : mapper_()) {
+            if (value == pair.second) {
+                value_store = pair.first;
+                return;
+            }
+        }
+
+        auto format_enum_types = [&]() {
+            std::string result;
+            for (const auto &pair : mapper_()) {
+                if (!result.empty()) {
+                    result += ",";
+                }
+                result += pair.second;
+            }
+            return result;
+        };
+        throw boost::program_options::invalid_option_value("enum not in set: " + format_enum_types());
+    }
+
+    bool apply_default(boost::any &) const override
+    {
+        return false;
+    }
+
+    void notify(const boost::any &value_store) const override
+    {
+        if (value_store.empty()) {
+            return;
+        }
+        nvp_.set_value(boost::any_cast<EnumT>(value_store));
+    }
+
+private:
+    NameValuePair nvp_;
+    NameMapGetter mapper_;
 };
 
 }

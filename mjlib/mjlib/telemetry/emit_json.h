@@ -20,12 +20,13 @@
 
 #include "mjlib/telemetry/binary_schema_parser.h"
 
-namespace mjlib {
-namespace telemetry {
+namespace mjlib
+{
+namespace telemetry
+{
 
 /// Emit the given data record as JSON.
-void EmitJson(std::ostream&, const BinarySchemaParser::Element* schema,
-              base::ReadStream& data);
+void EmitJson(std::ostream &, const BinarySchemaParser::Element *schema, base::ReadStream &data);
 
 }
 }

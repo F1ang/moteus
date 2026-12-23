@@ -16,105 +16,113 @@
 
 #include <boost/test/auto_unit_test.hpp>
 
-namespace {
+namespace
+{
 struct NonNativeStruct {
-  int a = 0;
-  double b = 1;
+    int a = 0;
+    double b = 1;
 };
 
 struct Archive {
-  template <typename NameValuePair>
-  void Visit(const NameValuePair& nvp) {
-    names.push_back(nvp.name());
-  }
+    template <typename NameValuePair> void Visit(const NameValuePair &nvp)
+    {
+        names.push_back(nvp.name());
+    }
 
-  std::vector<std::string> names;
+    std::vector<std::string> names;
 };
 
 struct NonNativeWrapper {
-  NonNativeWrapper(NonNativeStruct* wrapped) : wrapped_(wrapped) {}
+    NonNativeWrapper(NonNativeStruct *wrapped)
+        : wrapped_(wrapped)
+    {
+    }
 
-  template <typename Archive>
-  void Serialize(Archive* a) {
-    a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->a, "a"));
-    a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->b, "b"));
-  }
+    template <typename Archive> void Serialize(Archive *a)
+    {
+        a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->a, "a"));
+        a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->b, "b"));
+    }
 
-  NonNativeStruct* wrapped_ = nullptr;
+    NonNativeStruct *wrapped_ = nullptr;
 };
 }
 
-namespace mjlib {
-namespace base {
-template <>
-struct ExternalSerializer<NonNativeStruct> {
-  template <typename PairReceiver>
-  void Serialize(NonNativeStruct* o, PairReceiver receiver) {
-    NonNativeWrapper wrapper(o);
-    receiver(mjlib::base::MakeNameValuePair(&wrapper, ""));
-  }
-};
-}
-}
-
-BOOST_AUTO_TEST_CASE(ExternalSerializeTest) {
-  NonNativeStruct dut;
-  Archive archive;
-
-  mjlib::base::Serialize(&dut, &archive);
-
-  std::vector<std::string> expected = {
-    "a",
-    "b",
-  };
-  BOOST_TEST(archive.names == expected,
-             boost::test_tools::per_element());
-}
-
-namespace {
-template <typename T>
-struct NonNativeTemplate {
-  T c = {};
-  T d = {};
-};
-
-template <typename T>
-struct NonNativeTemplateWrapper {
-  NonNativeTemplateWrapper(NonNativeTemplate<T>* wrapped) : wrapped_(wrapped) {}
-
-  template <typename Archive>
-  void Serialize(Archive* a) {
-    a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->c, "c"));
-    a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->d, "d"));
-  }
-
-  NonNativeTemplate<T>* wrapped_ = nullptr;
-};
-}
-
-namespace mjlib {
-namespace base {
-template <typename T>
-struct ExternalSerializer<NonNativeTemplate<T>> {
-  template <typename PairReceiver>
-  void Serialize(NonNativeTemplate<T>* o, PairReceiver receiver) {
-    NonNativeTemplateWrapper<T> wrapper(o);
-    receiver(mjlib::base::MakeNameValuePair(&wrapper, ""));
-  }
+namespace mjlib
+{
+namespace base
+{
+template <> struct ExternalSerializer<NonNativeStruct> {
+    template <typename PairReceiver> void Serialize(NonNativeStruct *o, PairReceiver receiver)
+    {
+        NonNativeWrapper wrapper(o);
+        receiver(mjlib::base::MakeNameValuePair(&wrapper, ""));
+    }
 };
 }
 }
 
-BOOST_AUTO_TEST_CASE(ExternalTemplateSerialize) {
-  NonNativeTemplate<int> dut;
-  Archive archive;
+BOOST_AUTO_TEST_CASE(ExternalSerializeTest)
+{
+    NonNativeStruct dut;
+    Archive archive;
 
-  mjlib::base::Serialize(&dut, &archive);
+    mjlib::base::Serialize(&dut, &archive);
 
-  std::vector<std::string> expected = {
-    "c",
-    "d",
-  };
-  BOOST_TEST(archive.names == expected,
-             boost::test_tools::per_element());
+    std::vector<std::string> expected = {
+        "a",
+        "b",
+    };
+    BOOST_TEST(archive.names == expected, boost::test_tools::per_element());
+}
+
+namespace
+{
+template <typename T> struct NonNativeTemplate {
+    T c = {};
+    T d = {};
+};
+
+template <typename T> struct NonNativeTemplateWrapper {
+    NonNativeTemplateWrapper(NonNativeTemplate<T> *wrapped)
+        : wrapped_(wrapped)
+    {
+    }
+
+    template <typename Archive> void Serialize(Archive *a)
+    {
+        a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->c, "c"));
+        a->Visit(mjlib::base::MakeNameValuePair(&wrapped_->d, "d"));
+    }
+
+    NonNativeTemplate<T> *wrapped_ = nullptr;
+};
+}
+
+namespace mjlib
+{
+namespace base
+{
+template <typename T> struct ExternalSerializer<NonNativeTemplate<T>> {
+    template <typename PairReceiver> void Serialize(NonNativeTemplate<T> *o, PairReceiver receiver)
+    {
+        NonNativeTemplateWrapper<T> wrapper(o);
+        receiver(mjlib::base::MakeNameValuePair(&wrapper, ""));
+    }
+};
+}
+}
+
+BOOST_AUTO_TEST_CASE(ExternalTemplateSerialize)
+{
+    NonNativeTemplate<int> dut;
+    Archive archive;
+
+    mjlib::base::Serialize(&dut, &archive);
+
+    std::vector<std::string> expected = {
+        "c",
+        "d",
+    };
+    BOOST_TEST(archive.names == expected, boost::test_tools::per_element());
 }

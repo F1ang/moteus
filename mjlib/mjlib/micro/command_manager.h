@@ -23,46 +23,48 @@
 #include "mjlib/micro/async_types.h"
 #include "mjlib/micro/pool_ptr.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// This class presents a cmdline interface over an AsyncStream,
 /// allowing multiple modules to register commands.
-class CommandManager {
- public:
-  struct Options {
-    int max_line_length = 100;
+class CommandManager
+{
+public:
+    struct Options {
+        int max_line_length = 100;
 
-    Options() {}
-  };
+        Options() {}
+    };
 
-  /// @param queue is used to enqueue callbacks
-  /// @param read_stream commands are read from this stream
-  /// @param write_stream responses are written to this stream
-  CommandManager(Pool* pool,
-                 AsyncReadStream* read_stream,
-                 AsyncExclusive<AsyncWriteStream>* write_stream,
-                 const Options& = Options());
-  ~CommandManager();
+    /// @param queue is used to enqueue callbacks
+    /// @param read_stream commands are read from this stream
+    /// @param write_stream responses are written to this stream
+    CommandManager(Pool *pool, AsyncReadStream *read_stream, AsyncExclusive<AsyncWriteStream> *write_stream, const Options & = Options());
+    ~CommandManager();
 
-  struct Response {
-    AsyncWriteStream* stream = nullptr;
-    ErrorCallback callback;
+    struct Response {
+        AsyncWriteStream *stream = nullptr;
+        ErrorCallback callback;
 
-    Response(AsyncWriteStream* stream, ErrorCallback callback)
-        : stream(stream), callback(callback) {}
-    Response() {}
-  };
+        Response(AsyncWriteStream *stream, ErrorCallback callback)
+            : stream(stream)
+            , callback(callback)
+        {
+        }
+        Response() {}
+    };
 
-  using CommandFunction = base::inplace_function<
-    void (const std::string_view&, const Response&)>;
-  void Register(const std::string_view& name, CommandFunction);
+    using CommandFunction = base::inplace_function<void(const std::string_view &, const Response &)>;
+    void Register(const std::string_view &name, CommandFunction);
 
-  void AsyncStart();
+    void AsyncStart();
 
- private:
-  class Impl;
-  PoolPtr<Impl> impl_;
+private:
+    class Impl;
+    PoolPtr<Impl> impl_;
 };
 
 }

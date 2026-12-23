@@ -23,134 +23,127 @@
 #include "mjlib/micro/async_types.h"
 #include "mjlib/micro/error_code.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-class AsyncReadStream : base::NonCopyable {
- public:
-  virtual ~AsyncReadStream() {}
+class AsyncReadStream : base::NonCopyable
+{
+public:
+    virtual ~AsyncReadStream() {}
 
-  virtual void AsyncReadSome(const base::string_span&, const SizeCallback&) = 0;
+    virtual void AsyncReadSome(const base::string_span &, const SizeCallback &) = 0;
 };
 
-class AsyncWriteStream : base::NonCopyable {
- public:
-  virtual ~AsyncWriteStream() {}
+class AsyncWriteStream : base::NonCopyable
+{
+public:
+    virtual ~AsyncWriteStream() {}
 
-  virtual void AsyncWriteSome(const std::string_view&, const SizeCallback&) = 0;
+    virtual void AsyncWriteSome(const std::string_view &, const SizeCallback &) = 0;
 };
 
-class AsyncStream : public AsyncReadStream, public AsyncWriteStream {
- public:
-  ~AsyncStream() override {}
+class AsyncStream : public AsyncReadStream, public AsyncWriteStream
+{
+public:
+    ~AsyncStream() override {}
 };
 
-class AsyncWriter {
- public:
-  void Write(AsyncWriteStream& stream, const std::string_view& data,
-             SizeCallback callback) {
-    stream_ = &stream;
-    data_ = data;
-    callback_ = std::move(callback);
-    written_ = 0;
-
-    StartWrite();
-  }
-
-  void StartWrite() {
-    stream_->AsyncWriteSome(
-        {data_.data() + written_, data_.size() - written_},
-        [this](const auto& ec, std::ptrdiff_t size) {
-        if (ec) {
-          // Move the callback to a local before invoking it.
-          // callback_ is an inplace_function whose storage is reused
-          // in place by operator=. If the user lambda calls Write()
-          // again from inside its own body (a normal "kick off the
-          // next operation" pattern), that re-entrant Write would
-          // overwrite the still-executing lambda's bytes. Holding it
-          // in a stack local keeps it alive until it returns.
-          auto cb = std::move(callback_);
-          callback_ = {};
-          cb(ec, 0);
-          return;
-        }
-
-        written_ += size;
-        if (written_ == static_cast<std::ptrdiff_t>(data_.size())) {
-          auto cb = std::move(callback_);
-          callback_ = {};
-          cb(ec, written_);
-          return;
-        }
+class AsyncWriter
+{
+public:
+    void Write(AsyncWriteStream &stream, const std::string_view &data, SizeCallback callback)
+    {
+        stream_ = &stream;
+        data_ = data;
+        callback_ = std::move(callback);
+        written_ = 0;
 
         StartWrite();
-      });
-  }
+    }
 
-  AsyncWriteStream* stream_ = nullptr;
-  std::string_view data_;
-  std::ptrdiff_t written_ = 0;
+    void StartWrite()
+    {
+        stream_->AsyncWriteSome({data_.data() + written_, data_.size() - written_}, [this](const auto &ec, std::ptrdiff_t size) {
+            if (ec) {
+                // Move the callback to a local before invoking it.
+                // callback_ is an inplace_function whose storage is reused
+                // in place by operator=. If the user lambda calls Write()
+                // again from inside its own body (a normal "kick off the
+                // next operation" pattern), that re-entrant Write would
+                // overwrite the still-executing lambda's bytes. Holding it
+                // in a stack local keeps it alive until it returns.
+                auto cb = std::move(callback_);
+                callback_ = {};
+                cb(ec, 0);
+                return;
+            }
 
-  SizeCallback callback_;
+            written_ += size;
+            if (written_ == static_cast<std::ptrdiff_t>(data_.size())) {
+                auto cb = std::move(callback_);
+                callback_ = {};
+                cb(ec, written_);
+                return;
+            }
+
+            StartWrite();
+        });
+    }
+
+    AsyncWriteStream *stream_ = nullptr;
+    std::string_view data_;
+    std::ptrdiff_t written_ = 0;
+
+    SizeCallback callback_;
 };
 
-template <typename Stream>
-void AsyncWrite(Stream& stream, const std::string_view& data,
-                const ErrorCallback& callback) {
-  if (data.empty()) {
-    callback({});
-    return;
-  }
-
-  auto continuation = [stream=&stream,
-                       data,
-                       cbk=callback.shrink<6 * sizeof(long)>()]
-      (error_code error, std::ptrdiff_t size) {
-    if (error) {
-      cbk(error);
-      return;
+template <typename Stream> void AsyncWrite(Stream &stream, const std::string_view &data, const ErrorCallback &callback)
+{
+    if (data.empty()) {
+        callback({});
+        return;
     }
 
-    if (static_cast<std::ptrdiff_t>(data.size()) == size) {
-      cbk({});
-      return;
-    }
+    auto continuation = [stream = &stream, data, cbk = callback.shrink<6 * sizeof(long)>()](error_code error, std::ptrdiff_t size) {
+        if (error) {
+            cbk(error);
+            return;
+        }
 
-    AsyncWrite(*stream,
-               std::string_view(&*(data.begin() + size), data.size() - size),
-               cbk);
-  };
+        if (static_cast<std::ptrdiff_t>(data.size()) == size) {
+            cbk({});
+            return;
+        }
 
-  stream.AsyncWriteSome(data, continuation);
+        AsyncWrite(*stream, std::string_view(&*(data.begin() + size), data.size() - size), cbk);
+    };
+
+    stream.AsyncWriteSome(data, continuation);
 }
 
-template <typename Stream>
-void AsyncRead(Stream& stream, const base::string_span& data,
-               const ErrorCallback& callback) {
-  if (data.empty()) {
-    callback({});
-    return;
-  }
-
-  auto continuation = [stream=&stream,
-                       data,
-                       cbk=callback.shrink<6 * sizeof(long)>()]
-      (error_code error, std::ptrdiff_t size) {
-    if (error) {
-      cbk(error);
-      return;
-    }
-    if (data.size() == size) {
-      cbk({});
-      return;
+template <typename Stream> void AsyncRead(Stream &stream, const base::string_span &data, const ErrorCallback &callback)
+{
+    if (data.empty()) {
+        callback({});
+        return;
     }
 
-    AsyncRead(*stream,
-              base::string_span(data.begin() + size, data.end()),
-              cbk);
-  };
+    auto continuation = [stream = &stream, data, cbk = callback.shrink<6 * sizeof(long)>()](error_code error, std::ptrdiff_t size) {
+        if (error) {
+            cbk(error);
+            return;
+        }
+        if (data.size() == size) {
+            cbk({});
+            return;
+        }
 
-  stream.AsyncReadSome(data, continuation);
+        AsyncRead(*stream, base::string_span(data.begin() + size, data.end()), cbk);
+    };
+
+    stream.AsyncReadSome(data, continuation);
 }
 
 }

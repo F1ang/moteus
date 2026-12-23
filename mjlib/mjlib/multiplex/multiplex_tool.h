@@ -19,12 +19,12 @@
 #include "mjlib/io/selector.h"
 #include "mjlib/multiplex/asio_client.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
-int multiplex_main(boost::asio::io_context&,
-                   int argc, char** argv,
-                   io::Selector<AsioClient>* = nullptr);
+int multiplex_main(boost::asio::io_context &, int argc, char **argv, io::Selector<AsioClient> * = nullptr);
 
 }
 }

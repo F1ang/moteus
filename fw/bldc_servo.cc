@@ -173,10 +173,10 @@ private:
 // 电机控制层与硬件实现
 // 持久化配置管理、遥测数据管理、毫秒定时器、电机驱动器、辅助 ADC、辅助接口1、辅助接口1
 // 电机位置传感器、硬件引脚及其他配置
+// 定义 Impl 对象
 class BldcServo::Impl : public BldcServoControl<BldcServo::Impl>
 {
 public:
-    // 初始化 Impl 实例
     // persistent_config：负责注册和保存持久化参数
     // telemetry_manager：注册可供上位机读取的遥测数据
     // millisecond_timer：毫秒定时器
@@ -186,6 +186,7 @@ public:
     // aux2_port：辅助端口 2 端口
     // motor_position：电机位置
     // options：初始化或执行本操作时采用的选项
+    // Impl的构造函数
     Impl(micro::PersistentConfig *persistent_config, micro::TelemetryManager *telemetry_manager, MillisecondTimer *millisecond_timer,
          MotorDriver *motor_driver, AuxADC *aux_adc, AuxPort *aux1_port, AuxPort *aux2_port, MotorPosition *motor_position, const Options &options)
         : options_(options)
@@ -961,6 +962,7 @@ private:
     }
 
     // ADC 数据读取与编码器采样
+    // GlobalInterrupt->ISR_HandleTimer->ISR_DoTimer
     void ISR_DoSenseCritical() __attribute__((always_inline)) MOTEUS_CCM_ATTRIBUTE
     {
         // ADCs are triggered by hardware: Timer Update -> DMA -> LPTIM1
@@ -1659,11 +1661,12 @@ BldcServo::BldcServo(micro::Pool *pool, micro::PersistentConfig *persistent_conf
                      MotorPosition *motor_position, const Options &options)
     : impl_(pool, persistent_config, telemetry_manager, millisecond_timer, motor_driver, aux_adc, aux1_port, aux2_port, motor_position, options)
 {
-}
+} // 前向声明的持有对象如：class Impl impl_==>对外使用
+
 // 结束 BldcServo 实例的生命周期
 BldcServo::~BldcServo() {}
 
-// 启动 bldc_servo 的运行
+// 外部接口(实际调用void Start())
 void BldcServo::Start()
 {
     impl_->Start();

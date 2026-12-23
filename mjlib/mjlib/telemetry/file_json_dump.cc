@@ -23,30 +23,27 @@
 
 using FileReader = mjlib::telemetry::FileReader;
 
-int main(int argc, char**argv) {
-  std::vector<std::string> names;
-  std::string log_filename;
+int main(int argc, char **argv)
+{
+    std::vector<std::string> names;
+    std::string log_filename;
 
-  auto group = clipp::group(
-      clipp::repeatable(
-          (clipp::option("n", "name") & clipp::value("", names))
-          % "names to include"),
-      clipp::value("LOG", log_filename)
-  );
+    auto group = clipp::group(clipp::repeatable((clipp::option("n", "name") & clipp::value("", names)) % "names to include"),
+                              clipp::value("LOG", log_filename));
 
-  mjlib::base::ClippParse(argc, argv, group);
+    mjlib::base::ClippParse(argc, argv, group);
 
-  FileReader file_reader(log_filename);
+    FileReader file_reader(log_filename);
 
-  FileReader::ItemsOptions options;
-  options.records = names;
+    FileReader::ItemsOptions options;
+    options.records = names;
 
-  for (const auto item : file_reader.items(options)) {
-    mjlib::base::BufferReadStream stream(item.data);
-    std::cout << "\"" << item.timestamp << "\" ";
-    EmitJson(std::cout, item.record->schema->root(), stream);
-    std::cout << "\n";
-  }
+    for (const auto item : file_reader.items(options)) {
+        mjlib::base::BufferReadStream stream(item.data);
+        std::cout << "\"" << item.timestamp << "\" ";
+        EmitJson(std::cout, item.record->schema->root(), stream);
+        std::cout << "\n";
+    }
 
-  return 0;
+    return 0;
 }

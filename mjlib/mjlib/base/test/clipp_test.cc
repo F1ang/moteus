@@ -18,19 +18,17 @@
 
 #include <boost/test/auto_unit_test.hpp>
 
-BOOST_AUTO_TEST_CASE(ClippIniParse) {
-  std::istringstream istr(R"XX(
+BOOST_AUTO_TEST_CASE(ClippIniParse)
+{
+    std::istringstream istr(R"XX(
 sample=1
 other = hello
 )XX");
 
-  int sample = 0;
-  std::string other = "";
-  auto group = clipp::group(
-      clipp::option("s", "sample") & clipp::value("", sample),
-      clipp::option("o", "other") & clipp::value("", other)
-                            );
-  mjlib::base::ClippParseIni(istr, group);
-  BOOST_TEST(sample == 1);
-  BOOST_TEST(other == "hello");
+    int sample = 0;
+    std::string other = "";
+    auto group = clipp::group(clipp::option("s", "sample") & clipp::value("", sample), clipp::option("o", "other") & clipp::value("", other));
+    mjlib::base::ClippParseIni(istr, group);
+    BOOST_TEST(sample == 1);
+    BOOST_TEST(other == "hello");
 }

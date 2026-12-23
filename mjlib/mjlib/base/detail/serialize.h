@@ -18,99 +18,91 @@
 
 #include "mjlib/base/priority_tag.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-template <typename T>
-struct ExternalSerializer {
-  using NotSpecialized = int;
+template <typename T> struct ExternalSerializer {
+    using NotSpecialized = int;
 
-  template <typename PairReceiver>
-  void Serialize(T* object, PairReceiver);
+    template <typename PairReceiver> void Serialize(T *object, PairReceiver);
 };
 
-namespace detail {
+namespace detail
+{
 
-template <typename T>
-constexpr bool IsExternalSerializableImpl(
-    PriorityTag<1>,
-    typename mjlib::base::ExternalSerializer<T>::NotSpecialized = 0) {
-  return false;
+template <typename T> constexpr bool IsExternalSerializableImpl(PriorityTag<1>, typename mjlib::base::ExternalSerializer<T>::NotSpecialized = 0)
+{
+    return false;
 }
 
-template <typename T>
-constexpr bool IsExternalSerializableImpl(PriorityTag<0>, int = 0) {
-  return true;
+template <typename T> constexpr bool IsExternalSerializableImpl(PriorityTag<0>, int = 0)
+{
+    return true;
 }
 
-template <typename T>
-constexpr bool IsExternalSerializable() {
-  return IsExternalSerializableImpl<T>(PriorityTag<1>{});
+template <typename T> constexpr bool IsExternalSerializable()
+{
+    return IsExternalSerializableImpl<T>(PriorityTag<1>{});
 }
 
-struct NeverUsedTag {};
+struct NeverUsedTag {
+};
 
 template <typename T>
-constexpr auto IsNativeSerializableImpl(PriorityTag<1>) ->
-    std::enable_if_t<
-      !std::is_same<
-        NeverUsedTag,
-        decltype(std::declval<T>().Serialize(
-                     static_cast<NeverUsedTag*>(nullptr)))>::value,
-      bool> {
-  return true;
+constexpr auto IsNativeSerializableImpl(PriorityTag<1>)
+    -> std::enable_if_t<!std::is_same<NeverUsedTag, decltype(std::declval<T>().Serialize(static_cast<NeverUsedTag *>(nullptr)))>::value, bool>
+{
+    return true;
 }
 
-template <typename T>
-constexpr bool IsNativeSerializableImpl(PriorityTag<0>) {
-  return false;
+template <typename T> constexpr bool IsNativeSerializableImpl(PriorityTag<0>)
+{
+    return false;
 }
 
-template <typename T>
-constexpr bool IsNativeSerializable() {
-  return IsNativeSerializableImpl<T>(PriorityTag<1>{});
+template <typename T> constexpr bool IsNativeSerializable()
+{
+    return IsNativeSerializableImpl<T>(PriorityTag<1>{});
 }
 
 /// This class wraps something that looks like a NameValuePair, but
 /// provides an alternate name.
-template <typename Base>
-class NameValuePairNameOverride : public Base {
- public:
-  NameValuePairNameOverride(const Base& base, const char* name_override)
-      : Base(base),
-        name_override_(name_override) {}
+template <typename Base> class NameValuePairNameOverride : public Base
+{
+public:
+    NameValuePairNameOverride(const Base &base, const char *name_override)
+        : Base(base)
+        , name_override_(name_override)
+    {
+    }
 
-  const char* name() const { return name_override_; }
+    const char *name() const
+    {
+        return name_override_;
+    }
 
- private:
-  const char* const name_override_;
+private:
+    const char *const name_override_;
 };
 
-
 template <typename Serializable, typename Archive>
-void SerializeImpl(
-    PriorityTag<1>,
-    Serializable* serializable,
-    Archive* archive,
-    std::enable_if_t<IsExternalSerializable<Serializable>(), int> = 0) {
-  mjlib::base::ExternalSerializer<Serializable> serializer;
-  serializer.Serialize(serializable, [&](auto&& nvp) {
-      nvp.value()->Serialize(archive);
-    });
+void SerializeImpl(PriorityTag<1>, Serializable *serializable, Archive *archive, std::enable_if_t<IsExternalSerializable<Serializable>(), int> = 0)
+{
+    mjlib::base::ExternalSerializer<Serializable> serializer;
+    serializer.Serialize(serializable, [&](auto &&nvp) { nvp.value()->Serialize(archive); });
 }
 
 template <typename Serializable, typename Archive>
-void SerializeImpl(
-    PriorityTag<0>,
-    Serializable* serializable,
-    Archive* archive,
-    std::enable_if_t<IsNativeSerializable<Serializable>(), int> = 0) {
-  serializable->Serialize(archive);
+void SerializeImpl(PriorityTag<0>, Serializable *serializable, Archive *archive, std::enable_if_t<IsNativeSerializable<Serializable>(), int> = 0)
+{
+    serializable->Serialize(archive);
 }
 
-template <typename Serializable, typename Archive>
-void Serialize(Serializable* serializable, Archive* archive) {
-  SerializeImpl(PriorityTag<1>{}, serializable, archive);
+template <typename Serializable, typename Archive> void Serialize(Serializable *serializable, Archive *archive)
+{
+    SerializeImpl(PriorityTag<1>{}, serializable, archive);
 }
 
 }

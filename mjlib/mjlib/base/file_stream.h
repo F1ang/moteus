@@ -19,29 +19,38 @@
 #include "mjlib/base/stream.h"
 #include "mjlib/base/system_error.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-class FileStream : public ReadStream {
- public:
-  FileStream(FILE* file) : file_(file) {}
-  ~FileStream() override {}
+class FileStream : public ReadStream
+{
+public:
+    FileStream(FILE *file)
+        : file_(file)
+    {
+    }
+    ~FileStream() override {}
 
-  void ignore(std::streamsize size) override {
-    mjlib::base::system_error::throw_if(::fseek(file_, size, SEEK_CUR) < 0);
-  }
+    void ignore(std::streamsize size) override
+    {
+        mjlib::base::system_error::throw_if(::fseek(file_, size, SEEK_CUR) < 0);
+    }
 
-  void read(const string_span& data) override {
-    gcount_ = ::fread(data.data(), 1, data.size(), file_);
-  }
+    void read(const string_span &data) override
+    {
+        gcount_ = ::fread(data.data(), 1, data.size(), file_);
+    }
 
-  std::streamsize gcount() const override {
-    return gcount_;
-  }
+    std::streamsize gcount() const override
+    {
+        return gcount_;
+    }
 
- private:
-  FILE* file_ = nullptr;
-  std::streamsize gcount_ = 0;
+private:
+    FILE *file_ = nullptr;
+    std::streamsize gcount_ = 0;
 };
 
 }

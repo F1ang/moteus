@@ -18,18 +18,21 @@
 
 #include "mjlib/base/stringify.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-error_code::error_code(const boost::system::error_code& ec,
-                       const std::string& message)
-    : ec_(ec), message_(message) {}
+error_code::error_code(const boost::system::error_code &ec, const std::string &message)
+    : ec_(ec)
+    , message_(message)
+{
+}
 
-std::string error_code::message() const {
-  const auto result =
-      (ec_ ? (Stringify(ec_) + " " + ec_.message()) +
-       (message_.empty() ? "" : "\n"): "") + message_;
-  return result;
+std::string error_code::message() const
+{
+    const auto result = (ec_ ? (Stringify(ec_) + " " + ec_.message()) + (message_.empty() ? "" : "\n") : "") + message_;
+    return result;
 }
 
 }

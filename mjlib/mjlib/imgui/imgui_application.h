@@ -18,48 +18,51 @@
 
 #include <Eigen/Core>
 
-namespace mjlib {
-namespace imgui {
+namespace mjlib
+{
+namespace imgui
+{
 
 /// This implements a platform agnostic imgui setup.  On linux it uses
 /// opengl, and on Windows it uses DirectX 12.
-class ImguiApplication {
- public:
-  struct Options {
-    bool persist_settings = true;
+class ImguiApplication
+{
+public:
+    struct Options {
+        bool persist_settings = true;
 
-    int width = 0;
-    int height = 0;
-    std::string title;
+        int width = 0;
+        int height = 0;
+        std::string title;
 
-    // GL specific options.
-    int gl_version_major = 4;
-    int gl_version_minor = 0;
-    std::string glsl_version = "#version 400";
+        // GL specific options.
+        int gl_version_major = 4;
+        int gl_version_minor = 0;
+        std::string glsl_version = "#version 400";
 
-    Options() {}
-  };
+        Options() {}
+    };
 
-  ImguiApplication(const Options&);
-  ~ImguiApplication();
+    ImguiApplication(const Options &);
+    ~ImguiApplication();
 
-  void PollEvents();
-  void SwapBuffers();
-  void NewFrame();
-  void Render();
+    void PollEvents();
+    void SwapBuffers();
+    void NewFrame();
+    void Render();
 
-  bool should_close();
+    bool should_close();
 
-  void set_pos(const Eigen::Vector2i&);
-  void set_clear_color(const Eigen::Vector4f&);
+    void set_pos(const Eigen::Vector2i &);
+    void set_clear_color(const Eigen::Vector4f &);
 
-  Eigen::Vector2i pos();
-  Eigen::Vector2i size();
-  Eigen::Vector2i framebuffer_size();
+    Eigen::Vector2i pos();
+    Eigen::Vector2i size();
+    Eigen::Vector2i framebuffer_size();
 
- private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 }

@@ -17,8 +17,10 @@
 #include <cstring>
 #include <string_view>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// A simple gsl::string_span based tokenizer.  It can split on
 /// multiple delimiters, and reports multiple consecutive delimiters
@@ -30,39 +32,48 @@ namespace base {
 /// in @p source would silently be treated as a delimiter regardless
 /// of @p delimiters. The current callers all tokenize line-oriented
 /// text input where this is naturally satisfied.
-class Tokenizer {
- public:
-  Tokenizer(const std::string_view& source, const char* delimiters)
-      : source_(source),
-        delimiters_(delimiters),
-        position_(source_.cbegin()) {}
-
-  std::string_view next() {
-    if (position_ == source_.end()) { return std::string_view(); }
-
-    const auto start = position_;
-    auto my_next = position_;
-    bool found = false;
-    for (; my_next != source_.end(); ++my_next) {
-      if (std::strchr(delimiters_, *my_next) != nullptr) {
-        position_ = my_next;
-        ++position_;
-        found = true;
-        break;
-      }
+class Tokenizer
+{
+public:
+    Tokenizer(const std::string_view &source, const char *delimiters)
+        : source_(source)
+        , delimiters_(delimiters)
+        , position_(source_.cbegin())
+    {
     }
-    if (!found) { position_ = my_next; }
-    return std::string_view(&*start, my_next - start);
-  }
 
-  std::string_view remaining() const {
-    return std::string_view(&*position_, source_.end() - position_);
-  }
+    std::string_view next()
+    {
+        if (position_ == source_.end()) {
+            return std::string_view();
+        }
 
- private:
-  const std::string_view source_;
-  const char* const delimiters_;
-  std::string_view::const_iterator position_;
+        const auto start = position_;
+        auto my_next = position_;
+        bool found = false;
+        for (; my_next != source_.end(); ++my_next) {
+            if (std::strchr(delimiters_, *my_next) != nullptr) {
+                position_ = my_next;
+                ++position_;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            position_ = my_next;
+        }
+        return std::string_view(&*start, my_next - start);
+    }
+
+    std::string_view remaining() const
+    {
+        return std::string_view(&*position_, source_.end() - position_);
+    }
+
+private:
+    const std::string_view source_;
+    const char *const delimiters_;
+    std::string_view::const_iterator position_;
 };
 
 }

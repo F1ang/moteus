@@ -25,40 +25,38 @@
 #include "mjlib/multiplex/frame_stream.h"
 #include "mjlib/multiplex/register.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
 /// A client for the MultiplexProtocol based on boost::asio which uses
 /// FrameStream.
-class StreamAsioClient : public AsioClient {
- public:
-  struct Options {
-    uint8_t source_id = 0;
+class StreamAsioClient : public AsioClient
+{
+public:
+    struct Options {
+        uint8_t source_id = 0;
 
-    template <typename Archive>
-    void Serialize(Archive* a) {
-      a->Visit(MJ_NVP(source_id));
-    }
+        template <typename Archive> void Serialize(Archive *a)
+        {
+            a->Visit(MJ_NVP(source_id));
+        }
 
-    Options() {}
-  };
-  StreamAsioClient(FrameStream*, const Options& = Options());
-  ~StreamAsioClient();
+        Options() {}
+    };
+    StreamAsioClient(FrameStream *, const Options & = Options());
+    ~StreamAsioClient();
 
-  void AsyncTransmit(const Request*,
-                     Reply*,
-                     io::ErrorCallback) override;
+    void AsyncTransmit(const Request *, Reply *, io::ErrorCallback) override;
 
-  /// Allocate a tunnel which can be used to send and receive serial
-  /// stream data.
-  io::SharedStream MakeTunnel(
-      uint8_t id,
-      uint32_t channel,
-      const TunnelOptions& options = TunnelOptions()) override;
+    /// Allocate a tunnel which can be used to send and receive serial
+    /// stream data.
+    io::SharedStream MakeTunnel(uint8_t id, uint32_t channel, const TunnelOptions &options = TunnelOptions()) override;
 
- private:
-  class Impl;
-  std::unique_ptr<Impl> impl_;
+private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
 };
 
 }

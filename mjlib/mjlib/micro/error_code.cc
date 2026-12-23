@@ -14,45 +14,59 @@
 
 #include "mjlib/micro/error_code.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-error_condition error_category::default_error_condition(int code) const noexcept {
-  return error_condition(code, *this);
+error_condition error_category::default_error_condition(int code) const noexcept
+{
+    return error_condition(code, *this);
 }
 
-bool error_category::equivalent(int code, const error_condition& other) const noexcept {
-  return default_error_condition(code) == other;
+bool error_category::equivalent(int code, const error_condition &other) const noexcept
+{
+    return default_error_condition(code) == other;
 }
 
-bool error_category::equivalent(const error_code& code, int condition) const noexcept {
-  return *this == code.category() && code.value() == condition;
+bool error_category::equivalent(const error_code &code, int condition) const noexcept
+{
+    return *this == code.category() && code.value() == condition;
 }
 
-bool error_category::operator==(const error_category& other) const noexcept {
-  return this == &other;
+bool error_category::operator==(const error_category &other) const noexcept
+{
+    return this == &other;
 }
 
-bool error_category::operator!=(const error_category& other) const noexcept {
-  return this != &other;
+bool error_category::operator!=(const error_category &other) const noexcept
+{
+    return this != &other;
 }
 
-namespace {
-class GenericCategory : public error_category {
- public:
-  const char* name() const noexcept override { return "generic"; }
-  std::string_view message(int condition) const override {
-    if (condition == 0) {
-      return "success";
+namespace
+{
+class GenericCategory : public error_category
+{
+public:
+    const char *name() const noexcept override
+    {
+        return "generic";
     }
-    return "unknown";
-  }
+    std::string_view message(int condition) const override
+    {
+        if (condition == 0) {
+            return "success";
+        }
+        return "unknown";
+    }
 };
 }
 
-const error_category& generic_category() noexcept {
-  static GenericCategory result;
-  return result;
+const error_category &generic_category() noexcept
+{
+    static GenericCategory result;
+    return result;
 }
 
 }

@@ -20,10 +20,11 @@
 
 using mjlib::io::OffsetBufferSequence;
 
-BOOST_AUTO_TEST_CASE(OffsetBufferSequenceTest) {
-  auto offset = OffsetBufferSequence(boost::asio::buffer("hello", 5), 1);
-  char data[6] = {};
-  const size_t copied = boost::asio::buffer_copy(boost::asio::buffer(data), offset);
-  BOOST_TEST(copied == 4);
-  BOOST_TEST(std::string(data, 4) == "ello");
+BOOST_AUTO_TEST_CASE(OffsetBufferSequenceTest)
+{
+    auto offset = OffsetBufferSequence(boost::asio::buffer("hello", 5), 1);
+    char data[6] = {};
+    const size_t copied = boost::asio::buffer_copy(boost::asio::buffer(data), offset);
+    BOOST_TEST(copied == 4);
+    BOOST_TEST(std::string(data, 4) == "ello");
 }

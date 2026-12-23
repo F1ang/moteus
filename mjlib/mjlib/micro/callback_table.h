@@ -18,53 +18,63 @@
 
 #include "mjlib/base/inplace_function.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// A helper class to bind arbitrary callbacks into a raw function
 /// pointer.  This can be useful for applications where no context can
 /// be passed, like an IRQ callback.
 ///
 /// All instances of CallbackTable share the same global storage.
-class CallbackTable {
- public:
-  using RawFunction = void (*)();
+class CallbackTable
+{
+public:
+    using RawFunction = void (*)();
 
-  /// A RAII class that deregisters the callback when destroyed.  A
-  /// default constructed instance is valid and has a null
-  /// raw_function.
-  class Callback {
-   public:
-    Callback(RawFunction in = nullptr) : raw_function(in) {}
-    ~Callback();
+    /// A RAII class that deregisters the callback when destroyed.  A
+    /// default constructed instance is valid and has a null
+    /// raw_function.
+    class Callback
+    {
+    public:
+        Callback(RawFunction in = nullptr)
+            : raw_function(in)
+        {
+        }
+        ~Callback();
 
-    Callback(const Callback&) = delete;
-    Callback& operator=(const Callback&) = delete;
+        Callback(const Callback &) = delete;
+        Callback &operator=(const Callback &) = delete;
 
-    Callback(Callback&& rhs) : raw_function(rhs.raw_function) {
-      rhs.raw_function = nullptr;
-    }
+        Callback(Callback &&rhs)
+            : raw_function(rhs.raw_function)
+        {
+            rhs.raw_function = nullptr;
+        }
 
-    Callback& operator=(Callback&& rhs) {
-      // Release the slot *this currently holds before adopting rhs's.
-      // Without this, the previously-bound slot in g_callbacks would
-      // leak: only ~Callback frees a slot, and absent this swap the
-      // destructor would only ever run for whatever slot is sitting
-      // in *this at end of scope.
-      Callback temp(std::move(rhs));
-      std::swap(raw_function, temp.raw_function);
-      return *this;
-      // temp's destructor now runs and clears the slot that *this
-      // previously owned.
-    }
+        Callback &operator=(Callback &&rhs)
+        {
+            // Release the slot *this currently holds before adopting rhs's.
+            // Without this, the previously-bound slot in g_callbacks would
+            // leak: only ~Callback frees a slot, and absent this swap the
+            // destructor would only ever run for whatever slot is sitting
+            // in *this at end of scope.
+            Callback temp(std::move(rhs));
+            std::swap(raw_function, temp.raw_function);
+            return *this;
+            // temp's destructor now runs and clears the slot that *this
+            // previously owned.
+        }
 
-    RawFunction raw_function = nullptr;
-  };
+        RawFunction raw_function = nullptr;
+    };
 
-  /// Given an arbitrary callback, return a function pointer suitable
-  /// for use as an interrupt handler.  When invoked, the given
-  /// callback will be called.
-  static Callback MakeFunction(mjlib::base::inplace_function<void()> callback);
+    /// Given an arbitrary callback, return a function pointer suitable
+    /// for use as an interrupt handler.  When invoked, the given
+    /// callback will be called.
+    static Callback MakeFunction(mjlib::base::inplace_function<void()> callback);
 };
 
 }

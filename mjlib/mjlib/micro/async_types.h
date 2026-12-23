@@ -20,12 +20,14 @@
 
 #include "mjlib/micro/error_code.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-using VoidCallback = base::inplace_function<void (void)>;
-using ErrorCallback = base::inplace_function<void (const error_code&)>;
-using SizeCallback = base::inplace_function<void (const error_code&, std::ptrdiff_t)>;
+using VoidCallback = base::inplace_function<void(void)>;
+using ErrorCallback = base::inplace_function<void(const error_code &)>;
+using SizeCallback = base::inplace_function<void(const error_code &, std::ptrdiff_t)>;
 
 }
 }

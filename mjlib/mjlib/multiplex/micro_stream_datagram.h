@@ -23,40 +23,40 @@
 
 #include "mjlib/multiplex/micro_datagram_server.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
-class MicroStreamDatagram : public MicroDatagramServer {
- public:
-  struct Options {
-    size_t buffer_size = 256;
-  };
+class MicroStreamDatagram : public MicroDatagramServer
+{
+public:
+    struct Options {
+        size_t buffer_size = 256;
+    };
 
-  MicroStreamDatagram(micro::Pool*, micro::AsyncStream*, const Options&);
-  ~MicroStreamDatagram();
+    MicroStreamDatagram(micro::Pool *, micro::AsyncStream *, const Options &);
+    ~MicroStreamDatagram();
 
-  void AsyncRead(Header*, const base::string_span&,
-                 const micro::SizeCallback&) override;
-  void AsyncWrite(const Header&, const std::string_view&,
-                  const Header&,
-                  const micro::SizeCallback&) override;
-  Properties properties() const override;
+    void AsyncRead(Header *, const base::string_span &, const micro::SizeCallback &) override;
+    void AsyncWrite(const Header &, const std::string_view &, const Header &, const micro::SizeCallback &) override;
+    Properties properties() const override;
 
-  // Exposed mostly for debugging and unit testing.
-  struct Stats {
-    uint32_t checksum_mismatch = 0;
+    // Exposed mostly for debugging and unit testing.
+    struct Stats {
+        uint32_t checksum_mismatch = 0;
 
-    template <typename Archive>
-    void Serialize(Archive* a) {
-      a->Visit(MJ_NVP(checksum_mismatch));
-    }
-  };
+        template <typename Archive> void Serialize(Archive *a)
+        {
+            a->Visit(MJ_NVP(checksum_mismatch));
+        }
+    };
 
-  const Stats* stats() const;
+    const Stats *stats() const;
 
- private:
-  class Impl;
-  micro::PoolPtr<Impl> impl_;
+private:
+    class Impl;
+    micro::PoolPtr<Impl> impl_;
 };
 
 }

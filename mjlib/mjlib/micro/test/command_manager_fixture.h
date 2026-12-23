@@ -25,62 +25,68 @@
 
 #include "mjlib/micro/test/reader.h"
 
-
-namespace mjlib {
-namespace micro {
-namespace test {
+namespace mjlib
+{
+namespace micro
+{
+namespace test
+{
 
 struct MyData {
-  int32_t value = 0;
+    int32_t value = 0;
 
-  template <typename Archive>
-  void Serialize(Archive* a) {
-    a->Visit(MJ_NVP(value));
-  }
+    template <typename Archive> void Serialize(Archive *a)
+    {
+        a->Visit(MJ_NVP(value));
+    }
 };
 
 struct OtherData {
-  int16_t stuff = 0;
+    int16_t stuff = 0;
 
-  template <typename Archive>
-  void Serialize(Archive* a) {
-    a->Visit(MJ_NVP(stuff));
-  }
+    template <typename Archive> void Serialize(Archive *a)
+    {
+        a->Visit(MJ_NVP(stuff));
+    }
 };
 
 struct CommandManagerFixture {
-  SizedPool<> pool;
-  EventQueue event_queue;
-  StreamPipe pipe{event_queue.MakePoster()};
-  test::Reader reader{pipe.side_b()};
-  AsyncExclusive<AsyncWriteStream> write_stream{pipe.side_a()};
-  CommandManager command_manager{&pool, pipe.side_a(), &write_stream};
+    SizedPool<> pool;
+    EventQueue event_queue;
+    StreamPipe pipe{event_queue.MakePoster()};
+    test::Reader reader{pipe.side_b()};
+    AsyncExclusive<AsyncWriteStream> write_stream{pipe.side_a()};
+    CommandManager command_manager{&pool, pipe.side_a(), &write_stream};
 
-  MyData my_data;
-  OtherData other_data;
+    MyData my_data;
+    OtherData other_data;
 
-  VoidCallback my_data_update;
-  VoidCallback other_data_update;
+    VoidCallback my_data_update;
+    VoidCallback other_data_update;
 
-  CommandManagerFixture() {
-    command_manager.AsyncStart();
-  }
+    CommandManagerFixture()
+    {
+        command_manager.AsyncStart();
+    }
 
-  void ExpectResponse(const std::string_view& message) {
-    BOOST_TEST(reader.data_.str() == message);
-    reader.data_.str("");
-  }
+    void ExpectResponse(const std::string_view &message)
+    {
+        BOOST_TEST(reader.data_.str() == message);
+        reader.data_.str("");
+    }
 
-  void ExpectResponsePrefix(const std::string_view& message) {
-    BOOST_TEST(reader.data_.str().substr(0, message.size()) == message);
-    reader.data_.str("");
-  }
+    void ExpectResponsePrefix(const std::string_view &message)
+    {
+        BOOST_TEST(reader.data_.str().substr(0, message.size()) == message);
+        reader.data_.str("");
+    }
 
-  void Command(const std::string_view& message) {
-    RequiredSuccess required_success;
-    AsyncWrite(*pipe.side_b(), message, required_success.Make());
-    event_queue.Poll();
-  }
+    void Command(const std::string_view &message)
+    {
+        RequiredSuccess required_success;
+        AsyncWrite(*pipe.side_b(), message, required_success.Make());
+        event_queue.Poll();
+    }
 };
 
 }

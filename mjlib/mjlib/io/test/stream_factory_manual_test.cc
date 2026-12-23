@@ -35,72 +35,77 @@ namespace pl = std::placeholders;
 namespace base = mjlib::base;
 namespace io = mjlib::io;
 
-namespace {
-class Communicator {
- public:
-  Communicator(const boost::asio::any_io_executor& executor,
-               io::StreamFactory* stream_factory,
-               const io::StreamFactory::Options& options)
-      : executor_(executor) {
-    io::StreamFactory::Options stdio_options;
-    stdio_options.type = io::StreamFactory::Type::kStdio;
+namespace
+{
+class Communicator
+{
+public:
+    Communicator(const boost::asio::any_io_executor &executor, io::StreamFactory *stream_factory, const io::StreamFactory::Options &options)
+        : executor_(executor)
+    {
+        io::StreamFactory::Options stdio_options;
+        stdio_options.type = io::StreamFactory::Type::kStdio;
 
-    stream_factory->AsyncCreate(
-        stdio_options,
-        std::bind(&Communicator::HandleStdio, this, pl::_1, pl::_2));
-    stream_factory->AsyncCreate(
-        options,
-        std::bind(&Communicator::HandleRemote, this, pl::_1, pl::_2));
-  }
-
-  void HandleStdio(const base::error_code& ec, io::SharedStream stream) {
-    base::FailIf(ec);
-
-    stdio_ = stream;
-    MaybeStart();
-  }
-
-  void HandleRemote(const base::error_code& ec, io::SharedStream stream) {
-    base::FailIf(ec);
-
-    remote_ = stream;
-    MaybeStart();
-  }
-
-  void MaybeStart() {
-    if (!stdio_) { return; }
-    if (!remote_) { return; }
-
-    copy_.emplace(executor_, stdio_.get(), remote_.get(),
-                  std::bind(&Communicator::HandleDone, this, pl::_1));
-  }
-
-  void HandleDone(const base::error_code& ec) {
-    if (ec == boost::asio::error::eof) {
-      // This is a normal exit path.
-      std::exit(0);
+        stream_factory->AsyncCreate(stdio_options, std::bind(&Communicator::HandleStdio, this, pl::_1, pl::_2));
+        stream_factory->AsyncCreate(options, std::bind(&Communicator::HandleRemote, this, pl::_1, pl::_2));
     }
-    base::FailIf(ec);
-  }
 
-  boost::asio::any_io_executor executor_;
-  io::SharedStream stdio_;
-  io::SharedStream remote_;
-  std::optional<io::BidirectionalStreamCopy> copy_;
+    void HandleStdio(const base::error_code &ec, io::SharedStream stream)
+    {
+        base::FailIf(ec);
+
+        stdio_ = stream;
+        MaybeStart();
+    }
+
+    void HandleRemote(const base::error_code &ec, io::SharedStream stream)
+    {
+        base::FailIf(ec);
+
+        remote_ = stream;
+        MaybeStart();
+    }
+
+    void MaybeStart()
+    {
+        if (!stdio_) {
+            return;
+        }
+        if (!remote_) {
+            return;
+        }
+
+        copy_.emplace(executor_, stdio_.get(), remote_.get(), std::bind(&Communicator::HandleDone, this, pl::_1));
+    }
+
+    void HandleDone(const base::error_code &ec)
+    {
+        if (ec == boost::asio::error::eof) {
+            // This is a normal exit path.
+            std::exit(0);
+        }
+        base::FailIf(ec);
+    }
+
+    boost::asio::any_io_executor executor_;
+    io::SharedStream stdio_;
+    io::SharedStream remote_;
+    std::optional<io::BidirectionalStreamCopy> copy_;
 };
 }
 
-int main(int argc, char** argv) {
-  boost::asio::io_context context;
-  io::StreamFactory factory(context.get_executor());
+int main(int argc, char **argv)
+{
+    boost::asio::io_context context;
+    io::StreamFactory factory(context.get_executor());
 
-  io::StreamFactory::Options options;
+    io::StreamFactory::Options options;
 
-  auto group = base::ClippArchive().Accept(&options).release();
-  mjlib::base::ClippParse(argc, argv, group);
+    auto group = base::ClippArchive().Accept(&options).release();
+    mjlib::base::ClippParse(argc, argv, group);
 
-  Communicator communicator{context.get_executor(), &factory, options};
+    Communicator communicator{context.get_executor(), &factory, options};
 
-  context.run();
-  return 0;
+    context.run();
+    return 0;
 }

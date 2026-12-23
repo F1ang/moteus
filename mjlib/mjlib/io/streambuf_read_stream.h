@@ -19,53 +19,62 @@
 
 #include "mjlib/base/stream.h"
 
-namespace mjlib {
-namespace io {
+namespace mjlib
+{
+namespace io
+{
 
 /// Implements a base::ReadStream over the contents of a
 /// boost::asio::streambuf.
-class StreambufReadStream : public base::ReadStream {
- public:
-  StreambufReadStream(boost::asio::streambuf* buffer) : buffer_(buffer) {}
+class StreambufReadStream : public base::ReadStream
+{
+public:
+    StreambufReadStream(boost::asio::streambuf *buffer)
+        : buffer_(buffer)
+    {
+    }
 
-  void ignore(std::streamsize size) override {
-    const auto to_ignore = std::min(size, remaining());
-    current_ = std::next(current_, to_ignore);
-    last_read_ = to_ignore;
-  }
+    void ignore(std::streamsize size) override
+    {
+        const auto to_ignore = std::min(size, remaining());
+        current_ = std::next(current_, to_ignore);
+        last_read_ = to_ignore;
+    }
 
-  void read(const base::string_span& data) override {
-    const auto to_read = std::min<std::streamsize>(data.size(), remaining());
-    boost::asio::buffer_copy(
-        boost::asio::buffer(data.data(), to_read),
-        buffers_ + (current_ - begin_));
-    current_ = std::next(current_, to_read);
-    last_read_ = to_read;
-  }
+    void read(const base::string_span &data) override
+    {
+        const auto to_read = std::min<std::streamsize>(data.size(), remaining());
+        boost::asio::buffer_copy(boost::asio::buffer(data.data(), to_read), buffers_ + (current_ - begin_));
+        current_ = std::next(current_, to_read);
+        last_read_ = to_read;
+    }
 
-  std::streamsize gcount() const override {
-    return last_read_;
-  }
+    std::streamsize gcount() const override
+    {
+        return last_read_;
+    }
 
-  std::streamsize offset() const {
-    return current_ - begin_;
-  }
+    std::streamsize offset() const
+    {
+        return current_ - begin_;
+    }
 
-  std::streamsize remaining() const {
-    return end_ - current_;
-  }
+    std::streamsize remaining() const
+    {
+        return end_ - current_;
+    }
 
- private:
-  using const_buffers_type = boost::asio::streambuf::const_buffers_type;
-  using iterator = boost::asio::buffers_iterator<const_buffers_type>;
+private:
+    using const_buffers_type = boost::asio::streambuf::const_buffers_type;
+    using iterator = boost::asio::buffers_iterator<const_buffers_type>;
 
-  boost::asio::streambuf* const buffer_;
-  const_buffers_type buffers_{buffer_->data()};
-  iterator begin_{iterator::begin(buffers_)};
-  iterator end_{iterator::end(buffers_)};
-  iterator current_{begin_};
+    boost::asio::streambuf *const buffer_;
+    const_buffers_type buffers_{buffer_->data()};
+    iterator begin_{iterator::begin(buffers_)};
+    iterator end_{iterator::end(buffers_)};
+    iterator current_{begin_};
 
-  std::streamsize last_read_ = 0;
+    std::streamsize last_read_ = 0;
 };
 
 }

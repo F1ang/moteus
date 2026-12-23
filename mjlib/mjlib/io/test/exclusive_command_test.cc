@@ -22,141 +22,134 @@
 namespace io = mjlib::io;
 using io::ExclusiveCommand;
 
-BOOST_AUTO_TEST_CASE(ExclusiveCommandTest) {
-  boost::asio::io_context context;
-  ExclusiveCommand dut{context.get_executor()};
-  using Callback = io::VoidCallback;
+BOOST_AUTO_TEST_CASE(ExclusiveCommandTest)
+{
+    boost::asio::io_context context;
+    ExclusiveCommand dut{context.get_executor()};
+    using Callback = io::VoidCallback;
 
-  int item1_started = 0;
-  int item1_done = 0;
-  Callback item1_callback;
-  dut.Invoke(
-      [&](Callback done_callback) {
-        item1_started++;
-        item1_callback = std::move(done_callback);
-      },
-      [&]() {
-        item1_done++;
-      });
+    int item1_started = 0;
+    int item1_done = 0;
+    Callback item1_callback;
+    dut.Invoke(
+        [&](Callback done_callback) {
+            item1_started++;
+            item1_callback = std::move(done_callback);
+        },
+        [&]() { item1_done++; });
 
-  int item2_started = 0;
-  int item2_done = 0;
-  Callback item2_callback;
-  dut.Invoke(
-      [&](Callback done_callback) {
-        item2_started++;
-        item2_callback = std::move(done_callback);
-      },
-      [&]() {
-        item2_done++;
-      });
+    int item2_started = 0;
+    int item2_done = 0;
+    Callback item2_callback;
+    dut.Invoke(
+        [&](Callback done_callback) {
+            item2_started++;
+            item2_callback = std::move(done_callback);
+        },
+        [&]() { item2_done++; });
 
-  // Nothing should have been kicked off yet since we haven't polled.
-  BOOST_TEST(item1_started == 0);
-  BOOST_TEST(item1_done == 0);
-  BOOST_TEST(item2_started == 0);
-  BOOST_TEST(item2_done == 0);
+    // Nothing should have been kicked off yet since we haven't polled.
+    BOOST_TEST(item1_started == 0);
+    BOOST_TEST(item1_done == 0);
+    BOOST_TEST(item2_started == 0);
+    BOOST_TEST(item2_done == 0);
 
-  context.poll();
-  context.restart();
+    context.poll();
+    context.restart();
 
-  // Now the first item should have started.
-  BOOST_TEST(item1_started == 1);
-  BOOST_TEST(item1_done == 0);
-  BOOST_TEST(item2_started == 0);
-  BOOST_TEST(item2_done == 0);
+    // Now the first item should have started.
+    BOOST_TEST(item1_started == 1);
+    BOOST_TEST(item1_done == 0);
+    BOOST_TEST(item2_started == 0);
+    BOOST_TEST(item2_done == 0);
 
-  item1_callback();
+    item1_callback();
 
-  BOOST_TEST(item1_started == 1);
-  BOOST_TEST(item1_done == 1);
-  BOOST_TEST(item2_started == 0);
-  BOOST_TEST(item2_done == 0);
+    BOOST_TEST(item1_started == 1);
+    BOOST_TEST(item1_done == 1);
+    BOOST_TEST(item2_started == 0);
+    BOOST_TEST(item2_done == 0);
 
-  context.poll();
-  context.restart();
+    context.poll();
+    context.restart();
 
-  BOOST_TEST(item1_started == 1);
-  BOOST_TEST(item1_done == 1);
-  BOOST_TEST(item2_started == 1);
-  BOOST_TEST(item2_done == 0);
+    BOOST_TEST(item1_started == 1);
+    BOOST_TEST(item1_done == 1);
+    BOOST_TEST(item2_started == 1);
+    BOOST_TEST(item2_done == 0);
 
-  item2_callback();
-  BOOST_TEST(item2_done == 1);
+    item2_callback();
+    BOOST_TEST(item2_done == 1);
 }
 
-BOOST_AUTO_TEST_CASE(CancelTest) {
-  boost::asio::io_context context;
-  ExclusiveCommand dut{context.get_executor()};
-  using Callback = io::VoidCallback;
+BOOST_AUTO_TEST_CASE(CancelTest)
+{
+    boost::asio::io_context context;
+    ExclusiveCommand dut{context.get_executor()};
+    using Callback = io::VoidCallback;
 
-  int item1_started = 0;
-  int item1_done = 0;
-  Callback item1_callback;
-  const auto nonce1 = dut.Invoke(
-      [&](Callback done_callback) {
-        item1_started++;
-        item1_callback = std::move(done_callback);
-      },
-      [&]() {
-        item1_done++;
-      });
+    int item1_started = 0;
+    int item1_done = 0;
+    Callback item1_callback;
+    const auto nonce1 = dut.Invoke(
+        [&](Callback done_callback) {
+            item1_started++;
+            item1_callback = std::move(done_callback);
+        },
+        [&]() { item1_done++; });
 
-  int item2_started = 0;
-  int item2_done = 0;
-  Callback item2_callback;
-  const auto nonce2 = dut.Invoke(
-      [&](Callback done_callback) {
-        item2_started++;
-        item2_callback = std::move(done_callback);
-      },
-      [&]() {
-        item2_done++;
-      });
+    int item2_started = 0;
+    int item2_done = 0;
+    Callback item2_callback;
+    const auto nonce2 = dut.Invoke(
+        [&](Callback done_callback) {
+            item2_started++;
+            item2_callback = std::move(done_callback);
+        },
+        [&]() { item2_done++; });
 
-  {
-    const auto erased = dut.remove(nonce1);
-    // We can't cancel this, because it gets invoked right away.
-    BOOST_TEST(erased == 0);
-  }
-  {
-    const auto erased = dut.remove(nonce2);
-    // But we can remove this one.
-    BOOST_TEST(erased == 1);
-  }
+    {
+        const auto erased = dut.remove(nonce1);
+        // We can't cancel this, because it gets invoked right away.
+        BOOST_TEST(erased == 0);
+    }
+    {
+        const auto erased = dut.remove(nonce2);
+        // But we can remove this one.
+        BOOST_TEST(erased == 1);
+    }
 
-  context.poll();
-  context.restart();
+    context.poll();
+    context.restart();
 
-  BOOST_TEST(item1_started == 1);
-  BOOST_TEST(item1_done == 0);
+    BOOST_TEST(item1_started == 1);
+    BOOST_TEST(item1_done == 0);
 
-  item1_callback();
+    item1_callback();
 
-  context.poll();
-  context.restart();
+    context.poll();
+    context.restart();
 
-  BOOST_TEST(item1_done == 1);
-  BOOST_TEST(item2_started == 0);
+    BOOST_TEST(item1_done == 1);
+    BOOST_TEST(item2_started == 0);
 }
 
-BOOST_AUTO_TEST_CASE(ExclusiveCommandMoveOnly) {
-  boost::asio::io_context context;
-  ExclusiveCommand dut{context.get_executor()};
-  using Callback = io::VoidCallback;
+BOOST_AUTO_TEST_CASE(ExclusiveCommandMoveOnly)
+{
+    boost::asio::io_context context;
+    ExclusiveCommand dut{context.get_executor()};
+    using Callback = io::VoidCallback;
 
-  int item1_started = 0;
-  int item1_done = 0;
-  Callback item1_callback;
+    int item1_started = 0;
+    int item1_done = 0;
+    Callback item1_callback;
 
-  fu2::function<void (Callback)> cmd1 = [&](Callback done_callback) {
-    item1_started++;
-    item1_callback = std::move(done_callback);
-  };
+    fu2::function<void(Callback)> cmd1 = [&](Callback done_callback) {
+        item1_started++;
+        item1_callback = std::move(done_callback);
+    };
 
-  fu2::function<void ()> hnd1 = [&]() {
-    item1_done++;
-  };
+    fu2::function<void()> hnd1 = [&]() { item1_done++; };
 
-  dut.Invoke(std::move(cmd1), std::move(hnd1));
+    dut.Invoke(std::move(cmd1), std::move(hnd1));
 }

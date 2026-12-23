@@ -20,38 +20,52 @@
 #include "mjlib/base/fail.h"
 #include "mjlib/io/async_stream.h"
 
-namespace mjlib {
-namespace io {
-namespace test {
+namespace mjlib
+{
+namespace io
+{
+namespace test
+{
 
 /// Continuously reads from an AsyncStream.  Useful for unit tests.
-class Reader {
- public:
-  Reader(AsyncReadStream* stream) : stream_(stream) {
-    StartRead();
-  }
+class Reader
+{
+public:
+    Reader(AsyncReadStream *stream)
+        : stream_(stream)
+    {
+        StartRead();
+    }
 
-  const std::string& data() const { return data_; }
-  void data(const std::string& value) { data_ = value; }
-  void clear() { data_ = {}; }
+    const std::string &data() const
+    {
+        return data_;
+    }
+    void data(const std::string &value)
+    {
+        data_ = value;
+    }
+    void clear()
+    {
+        data_ = {};
+    }
 
- private:
-  void StartRead() {
-    stream_->async_read_some(
-        boost::asio::buffer(buffer_),
-        std::bind(&Reader::HandleRead, this,
-                  std::placeholders::_1, std::placeholders::_2));
-  }
+private:
+    void StartRead()
+    {
+        stream_->async_read_some(boost::asio::buffer(buffer_), std::bind(&Reader::HandleRead, this, std::placeholders::_1, std::placeholders::_2));
+    }
 
-  void HandleRead(const base::error_code& ec, size_t size) {
-    base::FailIf(ec);
-    data_ += std::string(buffer_, size);
-    StartRead();
-  }
+    void HandleRead(const base::error_code &ec, size_t size)
+    {
+        base::FailIf(ec);
+        data_ += std::string(buffer_, size);
+        StartRead();
+    }
 
-  AsyncReadStream* const stream_;
-  char buffer_[256] = {};
-  std::string data_;
+    AsyncReadStream *const stream_;
+    char buffer_[256] = {};
+    std::string data_;
 };
 
 }

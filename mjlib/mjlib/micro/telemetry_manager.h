@@ -22,44 +22,39 @@
 #include "mjlib/micro/pool_ptr.h"
 #include "mjlib/micro/serializable_handler.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// The telemetry manager enables live introspection into arbitrary
 /// serializable structures.
-class TelemetryManager {
- public:
-  TelemetryManager(Pool*,
-                   CommandManager*,
-                   AsyncExclusive<AsyncWriteStream>* write_stream,
-                   mjlib::base::string_span output_buffer);
-  ~TelemetryManager();
+class TelemetryManager
+{
+public:
+    TelemetryManager(Pool *, CommandManager *, AsyncExclusive<AsyncWriteStream> *write_stream, mjlib::base::string_span output_buffer);
+    ~TelemetryManager();
 
-  /// Associate the serializable with the given name.
-  ///
-  /// Both @p name and @p serializable are aliased internally and must
-  /// remain valid for the life of this instance.
-  ///
-  /// @return a function which can be used to indicate that a new
-  /// version of the structure is available.
-  template <typename Serializable>
-  base::inplace_function<void ()> Register(
-      const std::string_view& name, Serializable* serializable) {
-    return RegisterDetail(name, serializable,
-                          &kSerializableRoot<Serializable>);
-  }
+    /// Associate the serializable with the given name.
+    ///
+    /// Both @p name and @p serializable are aliased internally and must
+    /// remain valid for the life of this instance.
+    ///
+    /// @return a function which can be used to indicate that a new
+    /// version of the structure is available.
+    template <typename Serializable> base::inplace_function<void()> Register(const std::string_view &name, Serializable *serializable)
+    {
+        return RegisterDetail(name, serializable, &kSerializableRoot<Serializable>);
+    }
 
-  /// This should be invoked every millisecond.
-  void PollMillisecond();
+    /// This should be invoked every millisecond.
+    void PollMillisecond();
 
- private:
-  base::inplace_function<void ()> RegisterDetail(
-      const std::string_view& name,
-      void* serializable,
-      const TypeErasedSerializableHandler::Root*);
+private:
+    base::inplace_function<void()> RegisterDetail(const std::string_view &name, void *serializable, const TypeErasedSerializableHandler::Root *);
 
-  class Impl;
-  PoolPtr<Impl> impl_;
+    class Impl;
+    PoolPtr<Impl> impl_;
 };
 
 }

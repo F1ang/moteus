@@ -14,32 +14,48 @@
 
 #pragma once
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// Manages ownership of a system file descriptor.
-class SystemFd {
- public:
-  SystemFd() : fd_(-1) {}
-  SystemFd(int fd) : fd_(fd) {}
+class SystemFd
+{
+public:
+    SystemFd()
+        : fd_(-1)
+    {
+    }
+    SystemFd(int fd)
+        : fd_(fd)
+    {
+    }
 
-  SystemFd(SystemFd&& rhs) noexcept {
-    fd_ = rhs.fd_;
-    rhs.fd_ = -1;
-  }
+    SystemFd(SystemFd &&rhs) noexcept
+    {
+        fd_ = rhs.fd_;
+        rhs.fd_ = -1;
+    }
 
-  SystemFd& operator=(SystemFd&& rhs) noexcept;
+    SystemFd &operator=(SystemFd &&rhs) noexcept;
 
-  ~SystemFd();
+    ~SystemFd();
 
-  SystemFd(const SystemFd&) = delete;
-  SystemFd& operator=(const SystemFd&) = delete;
+    SystemFd(const SystemFd &) = delete;
+    SystemFd &operator=(const SystemFd &) = delete;
 
-  operator int() { return fd_; }
-  operator int() const { return fd_; }
+    operator int()
+    {
+        return fd_;
+    }
+    operator int() const
+    {
+        return fd_;
+    }
 
- private:
-  int fd_ = -1;
+private:
+    int fd_ = -1;
 };
 
 }

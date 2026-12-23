@@ -79,6 +79,7 @@ public:
     // 内存池、持久化配置管理、遥测管理器、毫秒计时器、驱动器、辅助 ADC、辅助端口、位置传感器和选项配置
     BldcServo(mjlib::micro::Pool *, mjlib::micro::PersistentConfig *, mjlib::micro::TelemetryManager *, MillisecondTimer *, MotorDriver *, AuxADC *,
               AuxPort *, AuxPort *, MotorPosition *, const Options &);
+
     // 结束 BldcServo 实例的生命周期
     ~BldcServo();
 
@@ -123,8 +124,8 @@ public:
     void Fault(moteus::errc fault_code); // 电机故障状态
 
 private:
-    class Impl;
-    mjlib::micro::PoolPtr<Impl> impl_; // 前向声明(实现电机控制逻辑==内部实现)
+    class Impl; // 前向声明(实际电机控制逻辑->内部实现)
+    mjlib::micro::PoolPtr<Impl> impl_; // 前向声明Impl的持有对象=>BldcServo::BldcServo=>对外
 };
 
 } // namespace moteus

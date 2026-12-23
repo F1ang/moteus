@@ -17,8 +17,10 @@
 #include <string>
 #include <vector>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// This is a helper class to make it easier to construct synthetic
 /// argc and argv values from C++ string lists.
@@ -26,19 +28,21 @@ namespace base {
 /// It can be annoying to create values with the proper const-ness, so
 /// this does it for you.
 struct Args {
-  Args(const std::vector<std::string>& items)
-      : argc(items.size()), items_(items) {
-    for (auto& item : items_) {
-      argv_vector_.push_back(&item[0]);
+    Args(const std::vector<std::string> &items)
+        : argc(items.size())
+        , items_(items)
+    {
+        for (auto &item : items_) {
+            argv_vector_.push_back(&item[0]);
+        }
+        argv = argv_vector_.data();
     }
-    argv = argv_vector_.data();
-  }
 
-  int argc = -1;
-  char** argv = nullptr;
+    int argc = -1;
+    char **argv = nullptr;
 
-  std::vector<std::string> items_;
-  std::vector<char*> argv_vector_;
+    std::vector<std::string> items_;
+    std::vector<char *> argv_vector_;
 };
 
 }

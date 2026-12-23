@@ -19,8 +19,9 @@
 
 #include <boost/test/auto_unit_test.hpp>
 
-BOOST_AUTO_TEST_CASE(BasicTest) {
-  std::istringstream input(R"XXX(
+BOOST_AUTO_TEST_CASE(BasicTest)
+{
+    std::istringstream input(R"XXX(
 nocontext=2
 
 # comment
@@ -31,14 +32,11 @@ nested.stuff = hello_there
 [context2.deep]
 yo_there = foo # trailing comment
 )XXX");
-  const auto result = mjlib::base::ReadIniOptionStream(input);
+    const auto result = mjlib::base::ReadIniOptionStream(input);
 
-  std::vector<std::string> expected = {
-    "--nocontext", "2",
-    "--context1.stuff", "true",
-    "--context1.nested.stuff", "hello_there",
-    "--context2.deep.yo_there", "foo",
-  };
+    std::vector<std::string> expected = {
+        "--nocontext", "2", "--context1.stuff", "true", "--context1.nested.stuff", "hello_there", "--context2.deep.yo_there", "foo",
+    };
 
-  BOOST_TEST(result == expected, boost::test_tools::per_element());
+    BOOST_TEST(result == expected, boost::test_tools::per_element());
 }

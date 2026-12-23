@@ -23,12 +23,14 @@
 #include <string>
 #include <vector>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
 /// Read a .ini file assuming it describes hierarchical command line
 /// options.  Return the result as a series of option tokens.
-std::vector<std::string> ReadIniOptionStream(std::istream&);
+std::vector<std::string> ReadIniOptionStream(std::istream &);
 
 }
 }

@@ -22,38 +22,39 @@
 #include "mjlib/io/async_types.h"
 #include "mjlib/multiplex/frame.h"
 
-namespace mjlib {
-namespace multiplex {
+namespace mjlib
+{
+namespace multiplex
+{
 
-class FrameStream {
- public:
-  virtual ~FrameStream() {}
+class FrameStream
+{
+public:
+    virtual ~FrameStream() {}
 
-  struct Properties {
-    int max_size = -1;
-  };
+    struct Properties {
+        int max_size = -1;
+    };
 
-  virtual Properties properties() const = 0;
+    virtual Properties properties() const = 0;
 
-  virtual void AsyncWrite(const Frame*, io::ErrorCallback) = 0;
-  virtual void AsyncWriteMultiple(const std::vector<const Frame*>&,
-                                  io::ErrorCallback) = 0;
+    virtual void AsyncWrite(const Frame *, io::ErrorCallback) = 0;
+    virtual void AsyncWriteMultiple(const std::vector<const Frame *> &, io::ErrorCallback) = 0;
 
-  /// If @p timeout is not-special, @p callback will be invoked with
-  /// boost::asio::error::operation_aborted after that much time has
-  /// elapsed.
-  virtual void AsyncRead(Frame*, boost::posix_time::time_duration timeout,
-                         io::ErrorCallback callback) = 0;
+    /// If @p timeout is not-special, @p callback will be invoked with
+    /// boost::asio::error::operation_aborted after that much time has
+    /// elapsed.
+    virtual void AsyncRead(Frame *, boost::posix_time::time_duration timeout, io::ErrorCallback callback) = 0;
 
-  /// Cancel any outstanding operations.
-  virtual void cancel() = 0;
+    /// Cancel any outstanding operations.
+    virtual void cancel() = 0;
 
     /// @return true if there is data available to be read.  This means
-  /// an AsyncRead *may* be able to complete without touching the
-  /// operating system.
-  virtual bool read_data_queued() const = 0;
+    /// an AsyncRead *may* be able to complete without touching the
+    /// operating system.
+    virtual bool read_data_queued() const = 0;
 
-  virtual boost::asio::any_io_executor get_executor() const = 0;
+    virtual boost::asio::any_io_executor get_executor() const = 0;
 };
 
 }

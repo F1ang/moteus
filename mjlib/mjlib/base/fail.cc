@@ -17,81 +17,101 @@
 #ifndef _WIN32
 #include <cxxabi.h>
 #include <execinfo.h>
-#endif  // _WIN32
+#endif // _WIN32
 #include <string.h>
 
 #include <iostream>
 
 #include "mjlib/base/error_code.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-void AssertNotReached() {
-  Fail("assert not reached");
+void AssertNotReached()
+{
+    Fail("assert not reached");
 }
 
-namespace {
+namespace
+{
 #ifndef _WIN32
-std::string FormatFrame(const std::string& frame) {
-  size_t openparen = frame.find_first_of('(');
-  if (openparen == std::string::npos) { return frame; }
-  size_t closeparen = frame.find_first_of(')');
-  if (closeparen == std::string::npos) { return frame; }
+std::string FormatFrame(const std::string &frame)
+{
+    size_t openparen = frame.find_first_of('(');
+    if (openparen == std::string::npos) {
+        return frame;
+    }
+    size_t closeparen = frame.find_first_of(')');
+    if (closeparen == std::string::npos) {
+        return frame;
+    }
 
-  if (closeparen < openparen) { return frame; }
+    if (closeparen < openparen) {
+        return frame;
+    }
 
-  const std::string file = frame.substr(0, openparen);
-  const std::string symbol_offset =
-      frame.substr(openparen + 1, closeparen - openparen - 1);
-  const std::string rest = frame.substr(closeparen + 1);
+    const std::string file = frame.substr(0, openparen);
+    const std::string symbol_offset = frame.substr(openparen + 1, closeparen - openparen - 1);
+    const std::string rest = frame.substr(closeparen + 1);
 
-  size_t plus = symbol_offset.find_last_of('+');
-  if (plus == std::string::npos) { return frame; }
+    size_t plus = symbol_offset.find_last_of('+');
+    if (plus == std::string::npos) {
+        return frame;
+    }
 
-  const std::string symbol = symbol_offset.substr(0, plus);
-  const std::string offset = symbol_offset.substr(plus + 1);
+    const std::string symbol = symbol_offset.substr(0, plus);
+    const std::string offset = symbol_offset.substr(plus + 1);
 
-  int status = -1;
-  char* demangled =
-      abi::__cxa_demangle(symbol.c_str(), nullptr, nullptr, &status);
-  if (status != 0) {
-    if (demangled) { ::free(demangled); }
-    return frame;
-  }
+    int status = -1;
+    char *demangled = abi::__cxa_demangle(symbol.c_str(), nullptr, nullptr, &status);
+    if (status != 0) {
+        if (demangled) {
+            ::free(demangled);
+        }
+        return frame;
+    }
 
-  std::string result = file + "(" + demangled + "+" + offset + ")" + rest;
-  ::free(demangled);
-  return result;
+    std::string result = file + "(" + demangled + "+" + offset + ")" + rest;
+    ::free(demangled);
+    return result;
 }
-#endif  // _WIN32
+#endif // _WIN32
 }
 
-void Fail(const std::string& message) {
+void Fail(const std::string &message)
+{
 #ifndef _WIN32
-  const int kMaxFrames = 100;
-  void *buffer[kMaxFrames] = {};
-  int frames = ::backtrace(buffer, kMaxFrames);
+    const int kMaxFrames = 100;
+    void *buffer[kMaxFrames] = {};
+    int frames = ::backtrace(buffer, kMaxFrames);
 
-  std::cerr << "Fatal error:\n";
-  char **strings = ::backtrace_symbols(buffer, frames);
+    std::cerr << "Fatal error:\n";
+    char **strings = ::backtrace_symbols(buffer, frames);
 
-  for (int i = 0; i < frames; i++) {
-    std::cerr << FormatFrame(strings[i]) << "\n";
-  }
-#endif  // _WIN32
+    for (int i = 0; i < frames; i++) {
+        std::cerr << FormatFrame(strings[i]) << "\n";
+    }
+#endif // _WIN32
 
-  std::cerr << "\n" << message << "\n\n";
+    std::cerr << "\n" << message << "\n\n";
 
-  ::abort();
+    ::abort();
 }
 
-void FailIf(const error_code& ec) {
-  if (ec) { Fail(ec.message()); }
+void FailIf(const error_code &ec)
+{
+    if (ec) {
+        Fail(ec.message());
+    }
 }
 
-void FailIfErrno(bool terminate) {
-  if (terminate) { Fail(strerror(errno)); }
+void FailIfErrno(bool terminate)
+{
+    if (terminate) {
+        Fail(strerror(errno));
+    }
 }
 
 }

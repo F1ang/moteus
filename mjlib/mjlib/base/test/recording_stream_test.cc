@@ -21,39 +21,42 @@
 using mjlib::base::FastIStringStream;
 using mjlib::base::RecordingStream;
 
-BOOST_AUTO_TEST_CASE(RecordingStreamIgnoreZeroOnFresh) {
-  // Reachable from BinarySchemaParser when an element with
-  // maybe_fixed_size == 0 (e.g. kNull) is read; the freshly-constructed
-  // RecordingStream had its ignore_buffer_ still empty, and ignore(0)
-  // dereferenced &ignore_buffer_[0] -- UB observable under UBSan and
-  // libstdc++ debug mode.
-  FastIStringStream istr("hello");
-  RecordingStream recorder(istr);
-  recorder.ignore(0);
-  BOOST_TEST(recorder.str() == "");
-  BOOST_TEST(recorder.gcount() == 0);
+BOOST_AUTO_TEST_CASE(RecordingStreamIgnoreZeroOnFresh)
+{
+    // Reachable from BinarySchemaParser when an element with
+    // maybe_fixed_size == 0 (e.g. kNull) is read; the freshly-constructed
+    // RecordingStream had its ignore_buffer_ still empty, and ignore(0)
+    // dereferenced &ignore_buffer_[0] -- UB observable under UBSan and
+    // libstdc++ debug mode.
+    FastIStringStream istr("hello");
+    RecordingStream recorder(istr);
+    recorder.ignore(0);
+    BOOST_TEST(recorder.str() == "");
+    BOOST_TEST(recorder.gcount() == 0);
 }
 
-BOOST_AUTO_TEST_CASE(RecordingStreamIgnoreNonZero) {
-  FastIStringStream istr("abcdef");
-  RecordingStream recorder(istr);
-  recorder.ignore(3);
-  BOOST_TEST(recorder.str() == "abc");
-  BOOST_TEST(recorder.gcount() == 3);
-  // Subsequent ignore(0) on a recorder whose buffer is now non-empty
-  // also should be a no-op and not change the recorded output.
-  recorder.ignore(0);
-  BOOST_TEST(recorder.str() == "abc");
-  BOOST_TEST(recorder.gcount() == 3);
+BOOST_AUTO_TEST_CASE(RecordingStreamIgnoreNonZero)
+{
+    FastIStringStream istr("abcdef");
+    RecordingStream recorder(istr);
+    recorder.ignore(3);
+    BOOST_TEST(recorder.str() == "abc");
+    BOOST_TEST(recorder.gcount() == 3);
+    // Subsequent ignore(0) on a recorder whose buffer is now non-empty
+    // also should be a no-op and not change the recorded output.
+    recorder.ignore(0);
+    BOOST_TEST(recorder.str() == "abc");
+    BOOST_TEST(recorder.gcount() == 3);
 }
 
-BOOST_AUTO_TEST_CASE(RecordingStreamIgnoreShorterThanInput) {
-  // Buffer grows on first ignore, then a smaller second ignore reuses
-  // the same backing storage -- this is the path that always worked
-  // and is here as a positive control.
-  FastIStringStream istr("0123456789");
-  RecordingStream recorder(istr);
-  recorder.ignore(6);
-  recorder.ignore(2);
-  BOOST_TEST(recorder.str() == "01234567");
+BOOST_AUTO_TEST_CASE(RecordingStreamIgnoreShorterThanInput)
+{
+    // Buffer grows on first ignore, then a smaller second ignore reuses
+    // the same backing storage -- this is the path that always worked
+    // and is here as a positive control.
+    FastIStringStream istr("0123456789");
+    RecordingStream recorder(istr);
+    recorder.ignore(6);
+    recorder.ignore(2);
+    BOOST_TEST(recorder.str() == "01234567");
 }

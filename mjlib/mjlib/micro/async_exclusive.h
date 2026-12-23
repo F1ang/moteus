@@ -21,67 +21,74 @@
 
 #include "mjlib/micro/async_types.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
 /// This class manages exclusive ownership of a resource with
 /// asynchronous semantics.
-template <typename T, size_t MaxLockers = 3>
-class AsyncExclusive {
- public:
-  /// @p resource is aliased internally, and subsequently passed to
-  /// each operation when it is ready to be started.
-  AsyncExclusive(T* resource) : resource_(resource) {}
-
-  using Operation = base::inplace_function<void (T*, VoidCallback)>;
-
-  /// Invoke @p operation when the resource is next available.  It
-  /// will be passed a callback that can be used to relinquish
-  /// ownership.
-  void AsyncStart(const Operation& operation) {
-    if (!outstanding_) {
-      outstanding_ = true;
-      operation(resource_, [this]() {
-          this->outstanding_ = false;
-          this->MaybeStartQueued();
-        });
-      return;
+template <typename T, size_t MaxLockers = 3> class AsyncExclusive
+{
+public:
+    /// @p resource is aliased internally, and subsequently passed to
+    /// each operation when it is ready to be started.
+    AsyncExclusive(T *resource)
+        : resource_(resource)
+    {
     }
 
-    // Try to queue it.
-    for (auto& item : callbacks_) {
-      if (!item) {
-        item = operation;
-        return;
-      }
+    using Operation = base::inplace_function<void(T *, VoidCallback)>;
+
+    /// Invoke @p operation when the resource is next available.  It
+    /// will be passed a callback that can be used to relinquish
+    /// ownership.
+    void AsyncStart(const Operation &operation)
+    {
+        if (!outstanding_) {
+            outstanding_ = true;
+            operation(resource_, [this]() {
+                this->outstanding_ = false;
+                this->MaybeStartQueued();
+            });
+            return;
+        }
+
+        // Try to queue it.
+        for (auto &item : callbacks_) {
+            if (!item) {
+                item = operation;
+                return;
+            }
+        }
+
+        // We had too many things trying to send at the same time.
+        MJ_ASSERT(false);
     }
 
-    // We had too many things trying to send at the same time.
-    MJ_ASSERT(false);
-  }
+private:
+    void MaybeStartQueued()
+    {
+        MJ_ASSERT(!outstanding_);
 
- private:
-  void MaybeStartQueued() {
-    MJ_ASSERT(!outstanding_);
+        for (auto &item : callbacks_) {
+            if (!!item) {
+                // We'll do this one.
+                auto copy = item;
+                item = {};
+                AsyncStart(copy);
+                return;
+            }
+        }
 
-    for (auto& item : callbacks_) {
-      if (!!item) {
-        // We'll do this one.
-        auto copy = item;
-        item = {};
-        AsyncStart(copy);
-        return;
-      }
+        // Guess we don't have any outstanding callbacks.
     }
 
-    // Guess we don't have any outstanding callbacks.
-  }
+    T *const resource_;
 
-  T* const resource_;
-
-  // Is there an outstanding operation?
-  bool outstanding_ = false;
-  std::array<Operation, MaxLockers> callbacks_;
+    // Is there an outstanding operation?
+    bool outstanding_ = false;
+    std::array<Operation, MaxLockers> callbacks_;
 };
 
 }

@@ -16,15 +16,13 @@
 
 #include <type_traits>
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-template <typename S, typename D>
-struct CopyConst {
-  using type = typename std::conditional<
-    std::is_const<S>::value,
-    typename std::add_const<D>::type,
-    typename std::remove_const<D>::type>::type;
+template <typename S, typename D> struct CopyConst {
+    using type = typename std::conditional<std::is_const<S>::value, typename std::add_const<D>::type, typename std::remove_const<D>::type>::type;
 };
 
 }

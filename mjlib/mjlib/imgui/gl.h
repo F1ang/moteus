@@ -20,15 +20,20 @@
 
 #include <fmt/format.h>
 
-namespace mjlib {
-namespace imgui {
+namespace mjlib
+{
+namespace imgui
+{
 
-inline void TraceGlError(const char* file, int line) {
-  const auto v = glGetError();
-  if (v == GL_NO_ERROR) { return; }
+inline void TraceGlError(const char *file, int line)
+{
+    const auto v = glGetError();
+    if (v == GL_NO_ERROR) {
+        return;
+    }
 
-  fmt::print(stderr, "{}:{} glError()={}\n", file, line,v);
-  std::abort();
+    fmt::print(stderr, "{}:{} glError()={}\n", file, line, v);
+    std::abort();
 }
 
 #ifdef MJLIB_ENABLE_MJ_TRACE_GL_ERROR

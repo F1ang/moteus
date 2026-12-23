@@ -18,18 +18,21 @@
 
 #include "mjlib/base/assert.h"
 
-namespace mjlib {
-namespace micro {
+namespace mjlib
+{
+namespace micro
+{
 
-void* Pool::Allocate(std::size_t size, std::size_t alignment) {
-  void* ptr = data_ + position_;
-  std::size_t space = size_ - position_;
-  const auto result = std::align(alignment, size, ptr, space);
+void *Pool::Allocate(std::size_t size, std::size_t alignment)
+{
+    void *ptr = data_ + position_;
+    std::size_t space = size_ - position_;
+    const auto result = std::align(alignment, size, ptr, space);
 
-  MJ_ASSERT(result != nullptr);
+    MJ_ASSERT(result != nullptr);
 
-  position_ = reinterpret_cast<char*>(result) - data_ + size;
-  return result;
+    position_ = reinterpret_cast<char *>(result) - data_ + size;
+    return result;
 }
 
 }

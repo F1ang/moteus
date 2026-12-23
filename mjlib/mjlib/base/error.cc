@@ -14,32 +14,41 @@
 
 #include "mjlib/base/error.h"
 
-namespace mjlib {
-namespace base {
+namespace mjlib
+{
+namespace base
+{
 
-namespace {
-class ErrorCategory : public boost::system::error_category {
- public:
-  const char* name() const noexcept override {
-    return "mjlib.base";
-  }
-
-  std::string message(int ev) const override {
-    switch (static_cast<error>(ev)) {
-      case error::kJsonParse: return "JSON parse error";
+namespace
+{
+class ErrorCategory : public boost::system::error_category
+{
+public:
+    const char *name() const noexcept override
+    {
+        return "mjlib.base";
     }
-    return "unknown";
-  }
+
+    std::string message(int ev) const override
+    {
+        switch (static_cast<error>(ev)) {
+        case error::kJsonParse:
+            return "JSON parse error";
+        }
+        return "unknown";
+    }
 };
 
-const ErrorCategory& make_error_category() {
-  static ErrorCategory result;
-  return result;
+const ErrorCategory &make_error_category()
+{
+    static ErrorCategory result;
+    return result;
 }
-}  // namespace
+} // namespace
 
-boost::system::error_code make_error_code(error err) {
-  return boost::system::error_code(static_cast<int>(err), make_error_category());
+boost::system::error_code make_error_code(error err)
+{
+    return boost::system::error_code(static_cast<int>(err), make_error_category());
 }
 
 }

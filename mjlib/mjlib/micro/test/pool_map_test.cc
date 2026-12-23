@@ -18,50 +18,51 @@
 
 using namespace mjlib::micro;
 
-BOOST_AUTO_TEST_CASE(BasicPoolMap) {
-  SizedPool pool;
-  PoolMap<int, double> dut(&pool, 16);
+BOOST_AUTO_TEST_CASE(BasicPoolMap)
+{
+    SizedPool pool;
+    PoolMap<int, double> dut(&pool, 16);
 
-  BOOST_TEST(dut.size() == 0);
-  BOOST_TEST(dut.contains(1) == false);
+    BOOST_TEST(dut.size() == 0);
+    BOOST_TEST(dut.contains(1) == false);
 
-  {
-    const auto result = dut.insert({3, 6.0});
-    BOOST_TEST(dut.size() == 1);
-    BOOST_TEST(result.second == true);
-    BOOST_TEST(result.first->first == 3);
-    BOOST_TEST(result.first->second == 6.0);
-    BOOST_TEST(result.first != dut.end());
-    BOOST_TEST(dut[0].first == 3);
-    BOOST_TEST(dut[0].second == 6.0);
-  }
+    {
+        const auto result = dut.insert({3, 6.0});
+        BOOST_TEST(dut.size() == 1);
+        BOOST_TEST(result.second == true);
+        BOOST_TEST(result.first->first == 3);
+        BOOST_TEST(result.first->second == 6.0);
+        BOOST_TEST(result.first != dut.end());
+        BOOST_TEST(dut[0].first == 3);
+        BOOST_TEST(dut[0].second == 6.0);
+    }
 
-  {
-    const auto result = dut.insert({3, 6.0});
-    BOOST_TEST(dut.size() == 1);
-    BOOST_TEST(result.second == false);
-    BOOST_TEST(result.first->first == 3);
-  }
+    {
+        const auto result = dut.insert({3, 6.0});
+        BOOST_TEST(dut.size() == 1);
+        BOOST_TEST(result.second == false);
+        BOOST_TEST(result.first->first == 3);
+    }
 
-  {
-    const auto it = dut.find(3);
-    BOOST_TEST(it != dut.end());
-    BOOST_TEST(it->first == 3);
-    BOOST_TEST(it->second == 6.0);
-  }
+    {
+        const auto it = dut.find(3);
+        BOOST_TEST(it != dut.end());
+        BOOST_TEST(it->first == 3);
+        BOOST_TEST(it->second == 6.0);
+    }
 
-  {
-    const auto it = dut.find(1);
-    BOOST_TEST(it == dut.end());
-  }
+    {
+        const auto it = dut.find(1);
+        BOOST_TEST(it == dut.end());
+    }
 
-  {
-    const auto result = dut.insert({10, 1.0});
-    BOOST_TEST(dut.size() == 2);
-    BOOST_TEST(result.second == true);
+    {
+        const auto result = dut.insert({10, 1.0});
+        BOOST_TEST(dut.size() == 2);
+        BOOST_TEST(result.second == true);
 
-    BOOST_TEST(dut.contains(3) == true);
-    BOOST_TEST(dut.contains(10) == true);
-    BOOST_TEST(dut.contains(11) == false);
-  }
+        BOOST_TEST(dut.contains(3) == true);
+        BOOST_TEST(dut.contains(10) == true);
+        BOOST_TEST(dut.contains(11) == false);
+    }
 }
