@@ -29,6 +29,7 @@ namespace micro
 
 /// The telemetry manager enables live introspection into arbitrary
 /// serializable structures.
+// 建立 字典
 class TelemetryManager
 {
 public:
@@ -42,6 +43,8 @@ public:
     ///
     /// @return a function which can be used to indicate that a new
     /// version of the structure is available.
+    // 注册对象指针
+    // 比如 BldcServo、MotorPosition等注册
     template <typename Serializable> base::inplace_function<void()> Register(const std::string_view &name, Serializable *serializable)
     {
         return RegisterDetail(name, serializable, &kSerializableRoot<Serializable>);
@@ -57,5 +60,5 @@ private:
     PoolPtr<Impl> impl_;
 };
 
-}
-}
+} // namespace micro
+} // namespace mjlib

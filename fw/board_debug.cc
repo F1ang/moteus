@@ -157,14 +157,14 @@ public:
         data_update_ = telemetry_manager->Register("board_debug", &data_); // 将 data_ 注册到遥测系统
     }
 
-    // 执行每毫秒调度一次的维护工作
+    // 调试DEBUG
     void PollMillisecond()
     {
         if (motor_cal_mode_ != kNoMotorCal) {
-            DoCalibration();
+            DoCalibration(); // 电机相位校准
         }
         if (histogram_active_) {
-            DoHistogram();
+            DoHistogram(); // 把采样数据放进直方图
         }
     }
 

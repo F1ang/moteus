@@ -37,15 +37,16 @@ constexpr int kMinRateMs = 10;
 
 // TODO(jpieper): Expose this as a constructor time option.
 constexpr size_t kMaxElements = 16;
-}
+} // namespace
 
+// 注册对象指针 比如 telemetry_manager->Register("servo_stats", &status_);
 class TelemetryManager::Impl
 {
 public:
     struct Element {
         std::string_view name;
-        int rate = 0;
-        int next = 1;
+        int rate = 0; // 遥测发送周期，单位 ms
+        int next = 1; // 距离下一次发送还剩多少 ms
         bool to_send = false;
         bool text = false;
         SerializableHandlerBase *base = nullptr;
@@ -96,10 +97,11 @@ public:
         }
     }
 
+    // 电机运行状态、FOC 控制状态、传感器数据、温度及故障信息主动上报给上位机
     void PollMillisecond()
     {
         // Iterate over all of our elements, updating their next counters.
-        for (auto &item_pair : elements_) {
+        for (auto &item_pair : elements_) { // 遍历所有遥测通道
             auto &element = item_pair.second;
             if (element.rate > 1 && element.next > 0) {
                 element.next--;
@@ -140,6 +142,8 @@ public:
                         this->write_release_ = {};
                         copy();
                     };
+
+                    // 构造 Response 并发送遥测数据(eptr = &element = &elements_)
                     CommandManager::Response response{stream, actual_release};
                     this->EmitData(eptr, response, /*unsolicited=*/true);
                 });
@@ -392,5 +396,5 @@ base::inplace_function<void()> TelemetryManager::RegisterDetail(const std::strin
     return [i = impl_.get(), element = result.first]() { i->UpdateItem(element); };
 }
 
-}
-}
+} // namespace micro
+} // namespace mjlib

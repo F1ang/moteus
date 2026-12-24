@@ -705,11 +705,11 @@ public:
     // 执行每毫秒调度一次的维护工作
     void PollMillisecond()
     {
-        aux1_port_.PollMillisecond();
+        aux1_port_.PollMillisecond(); // 传感器切换下的初始化
         aux2_port_.PollMillisecond();
-        drv8323_.PollMillisecond();
-        bldc_.PollMillisecond();
-        motor_position_.PollMillisecond();
+        drv8323_.PollMillisecond(); // 驱动故障
+        bldc_.PollMillisecond(); // FET结温模型与降额系数、PI参数
+        motor_position_.PollMillisecond(); // 校验配置并预计算减速比、PLL 系数等
     }
 
     // 开始接收

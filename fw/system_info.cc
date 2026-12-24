@@ -28,6 +28,11 @@ volatile uint32_t SystemInfo::idle_count = 0; // 空闲计数
 
 namespace
 {
+// 系统运行时间	ms_count	运行时间监控
+// 内存资源	pool_size	内存池规模
+// 内存资源	pool_available	可用资源监控
+// CPU 状态	idle_rate	空闲程度监控
+// 系统错误	mem_error	Flash 编程错误累计
 struct SystemInfoData {
     uint32_t pool_size = 0; // 内存池大小
     uint32_t pool_available = 0; // 内存池可用
@@ -106,7 +111,7 @@ public:
     uint8_t ms_count_ = 0; // 毫秒计数
     uint32_t last_idle_count_ = 0; // 最近一次的空闲计数
     SystemInfoData data_; // 数据
-    mjlib::base::inplace_function<void()> data_updater_; // 数据更新器
+    mjlib::base::inplace_function<void()> data_updater_; // 更新系统遥测数据
 };
 
 // 系统信息

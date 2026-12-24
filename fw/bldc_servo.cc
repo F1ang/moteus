@@ -405,10 +405,10 @@ public:
         UpdateFieldWeakeningIdChar(); // 更新弱磁Id参数
     }
 
-    // 执行每毫秒调度一次的维护工作
+    // FET结温模型与降额系数、PI参数
     void PollMillisecond()
     {
-        UpdateFetThermalModel();
+        UpdateFetThermalModel(); // FET结温模型->降额系数
 
         volatile auto *mode_volatile = &status_.mode; // 模式异步可见
         volatile auto *fault_volatile = &status_.fault; // 故障异步可见
